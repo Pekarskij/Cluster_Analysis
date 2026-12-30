@@ -1,3 +1,4 @@
+#pragma once
 #include <sstream>
 #include "Controller.h"
 
@@ -5,7 +6,7 @@ class Interface {
 public:
 	bool write_log;
 	Interface(bool write_log, Controller *c);
-	~Interface();
+	~Interface() = default;
 	int run();
 	void log(const string& s);
 	void show(const string& s);
@@ -24,4 +25,3 @@ private:
 	 * * - notes
 	 */
 };
-

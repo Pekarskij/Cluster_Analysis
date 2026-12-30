@@ -62,26 +62,21 @@ void Cluster::assign_cluster_center(Point p) { cluster_center = p; }
         points.clear();
     }
 
-    void Cluster::find_cluster_center(vector <Point>& points)
-    {
-        Point sum(0, 0);
-        int N = 0;
-    int n = points.size();
-        for (int i = 0; i < n; i++)
-        {
-            if (point_indicators[i] == 1)
-            {
-                sum = sum + points[i];
-                N++;
-            }
-        }
-        sum = (1 / N) * sum;
-        cluster_center = sum;
-    }
-    
+void Cluster::find_cluster_center(vector<Point>& points)
+{
+    if (points.size() != point_indicators.size())
+        throw invalid_argument("Point count does not match the cluster mask");
+    if (number_points_in_cluster == 0) throw invalid_argument("Empty cluster has no center");
+    Point sum;
+    for (size_t i = 0; i < points.size(); ++i)
+        if (point_indicators[i] == 1) sum = sum + points[i];
+    cluster_center = (1.0 / number_points_in_cluster) * sum;
+}
+
     void Cluster::find_radius_and_diameter(vector <Point>& points)
     {
         int i, j, N = 0;
+        diameter = 0;
         vector <double> dist;
         vector <double> max_dist(number_points_in_cluster, 0);
         vector <Point> points_in_cluster;

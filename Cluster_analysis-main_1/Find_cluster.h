@@ -4,7 +4,7 @@
 class Find_cluster
 {
 private:
-    int number_clusters_in_find_cluster, number_points_in_find_cluster, alg_number;
+    int number_clusters_in_find_cluster, number_points_in_find_cluster, alg_number = 0;
     vector <Cluster> clusters;
     string alg;
     double delta;

@@ -1,187 +1,100 @@
 #include "prediction.h"
-#include "k_means.h"
+#include "Lloyd.h"
 #include "delaunay.h"
-prediction::prediction()
-{
-    R = 0;
+#include <algorithm>
+#include <limits>
+
+namespace {
+// Keep up to five neighborhoods. A validation point needs another sample
+// in its group, even when the data set is small or unevenly distributed.
+vector<vector<Point>> neighborhoods(const vector<Point>& points) {
+    int n = static_cast<int>(points.size());
+    int k = max(1, min(5, n / 3));
+    vector<int> labels;
+    lloyd::fit(points, k, min(2, n), labels,
+               [](int, const vector<Point>& group) { return lloyd::mean(group); },
+               [](int, const auto&, const auto&) {});
+    vector<vector<Point>> groups(k);
+    for (int i = 0; i < n; ++i) groups[labels[i]].push_back(points[i]);
+    return groups;
+}
+
+double estimate(const vector<Point>& group, size_t index, const vector<bool>& neighbors) {
+    long double sum = 0, weights = 0;
+    for (size_t j = 0; j < group.size(); ++j) {
+        if (j == index || !neighbors[j]) continue;
+        double distance = (group[index] - group[j]).length();
+        if (distance == 0) return group[j].get_function_value();
+        long double weight = 1.0L / distance;
+        sum += weight * group[j].get_function_value();
+        weights += weight;
+    }
+    if (!(weights > 0) || !isfinite(sum / weights))
+        throw runtime_error("Interpolation has no usable neighbors");
+    return static_cast<double>(sum / weights);
+}
+}
+
+int prediction::interpolation(Point p, Field* field, Details* details) {
+    if (details) *details = {};
+    R.reset();
     f = 0;
-}
-double prediction::get_R()
-{
-    return R;
-}
-double prediction::get_f()
-{
-    return f;
-}
-
-int prediction::interpolation(Point p, Field *field)
-{
-    vector<Point> points = field->get_points_from_field();
-    Find_cluster F;
-    k_means alg;
-    vector <Point> cluster;
-    int i, k;
-    double dist = 100, sum_w = 0, sum_w_f = 0;
-    delaunay T;
-   // int N = field->get_number_points_in_field();
-    alg.assing_k(5);
-    F = alg.find_clusters(field);//ishchem klastery
-
-    for (i = 0; i < F.get_number_clusters_in_find_cluster(); i++)//ishchem blizhajshij klaster k tochke
-    {
-        if ((p - F.get_cluster(i).get_cluster_center()).length() < dist)
-        {
-            dist = (p - F.get_cluster(i).get_cluster_center()).length();
-            k = i;
-        }
-    }
-    if (dist > 2)
-    {
-        return -2;
-        //cout << "Error. Points is too far away from the clusters.\n\n";
-    }
-    else
-    {
-        int q = points.size();
-        for (i = 0; i < q; i++)
-        {
-            if (F.get_cluster(k).get_point_indicator(i) == 1) cluster.push_back(points[i]);
-        }
-        int n = F.get_cluster(k).get_number_points_in_cluster();
-        cluster.push_back(p);
-        T.delaunay_(cluster);//trianguliruem blizhajshij klaster
-        vector<vector<bool>> edge = T.get_edge();
-
-        for (i = 0; i < n; i++)//schitaem priblizhyonnoe znachenie funkcii po sosednim tochkam
-        {
-            if (edge[n][i])
-            {
-                sum_w_f = sum_w_f + cluster[i].get_function_value() * (p - cluster[i]).length();
-                sum_w = sum_w + (p - cluster[i]).length();
+    if (!field || !field->get_number_points_in_field()) return -1;
+    auto points = field->get_points_from_field();
+    double nearest = numeric_limits<double>::infinity();
+    for (const auto& point : points) {
+        nearest = min(nearest, (point - p).length());
+        if (nearest == 0) {
+            f = point.get_function_value();
+            if (details) {
+                details->groups = neighborhoods(points);
+                details->neighbors.push_back(point);
             }
+            return 0;
         }
-        f = sum_w_f / sum_w;//priblizhyonnoe znachenie
-        cluster.clear();
-        points.clear();
-        return 0;
     }
+    auto groups = neighborhoods(points);
+    auto distance = [&](const auto& group) { return (lloyd::mean(group) - p).length(); };
+    auto best = min_element(groups.begin(), groups.end(), [&](const auto& a, const auto& b) {
+        return distance(a) < distance(b);
+    });
+    if (details) details->groups = groups;
+    if (distance(*best) > 2 && nearest > 2) return -2;
+
+    best->push_back(p);
+    delaunay tri;
+    tri.delaunay_(*best, false);
+    const auto& adjacent = tri.get_edge().back();
+    if (details) {
+        for (size_t i = 0; i + 1 < best->size(); ++i)
+            if (adjacent[i]) details->neighbors.push_back((*best)[i]);
+    }
+    f = estimate(*best, best->size() - 1, adjacent);
+    return 0;
 }
 
-void prediction::find_R(Field *field)
-{
-    vector<Point> points = field->get_points_from_field();
-    Find_cluster F;
-    k_means alg;
-    vector <Point> cluster;
-    int i, j, k, N, n;
-    double  sum_w = 0, sum_w_f = 0, sum_f = 0, sum_eps = 0, mean_f = 0;
-    delaunay Tri;
-    vector <double> w, eps;
-    N = field->get_number_points_in_field();
-    alg.assing_k(5);
-    F = alg.find_clusters(field);//ishchem klastery
+void prediction::find_R(Field* field) {
+    R.reset();
+    if (!field || field->get_number_points_in_field() < 2) return;
+    auto points = field->get_points_from_field();
+    if (all_of(points.begin(), points.end(), [&](const auto& point) {
+            return point.get_function_value() == points.front().get_function_value();
+        })) return;
+    long double mean = 0;
+    for (const auto& point : points) mean += point.get_function_value();
+    mean /= points.size();
 
-
-    for (i = 0; i < N; i++) mean_f = mean_f + points[i].get_function_value();
-    mean_f = mean_f * (1 / N);//srednee znachenie
-    vector<vector<vector<bool>>> edges;
-    vector<vector<Point>> clusters;
-
-
-    //trianguliruem kazhdyj klaster
-    for (i = 0; i < F.get_number_clusters_in_find_cluster(); i++)
-    {
-        for (j = 0; j < N; j++)
-        {
-            if (F.get_cluster(i).get_point_indicator(j) == 1)
-            {
-                cluster.push_back(points[j]);
-
-            }
-
+    long double total = 0, residual = 0;
+    for (const auto& group : neighborhoods(points)) {
+        delaunay tri;
+        tri.delaunay_(group, false);
+        for (size_t i = 0; i < group.size(); ++i) {
+            long double actual = group[i].get_function_value();
+            long double error = actual - estimate(group, i, tri.get_edge()[i]);
+            total += (actual - mean) * (actual - mean);
+            residual += error * error;
         }
-        clusters.push_back(cluster);
-        Tri.delaunay_(cluster);
-        edges.push_back(Tri.get_edge());
-        cluster.clear();
-        //delaunay_fprintf(clusters[i], i, edges[i]);
     }
-
-
-
-    for (int m = 0; m < N; m++)//predskazyvaem znachenie kazhdoj tochki polya po eyo sosedyam
-    {
-        sum_w = 0;
-        sum_w_f = 0;
-
-        for (i = 0; i < F.get_number_clusters_in_find_cluster(); i++)//ishchem v kakoj klaster popadaet tochka
-        {
-            if (F.get_point_indicator(i, m) == 1)
-            {
-
-                k = i;
-                break;
-            }
-        }
-
-        int t = 0;
-        for (i = 0; i < N; i++)//ishchem kakaya po schyotu dannaya tochka v klastere
-        {
-            if (F.get_cluster(k).get_point_indicator(i) == 1)
-            {
-                if (i != m)
-                {
-                    t++;
-                }
-                else
-                {
-                    break;
-                }
-            }
-        }
-
-        n = F.get_cluster(k).get_number_points_in_cluster();
-        for (j = 0; j < n; j++)//schitaem priblizhyonnoe znachenie
-        {
-            if (edges[k][j][t] || edges[k][t][j])
-            {
-                //if ((clusters[k][j] - points[m]).length() > 0.0001)
-                //{
-                sum_w_f = sum_w_f + clusters[k][j].get_function_value()*(clusters[k][j] - points[m]).length();
-                    sum_w = sum_w + (clusters[k][j] - points[m]).length();
-                //}
-            }
-        }
-
-        eps.push_back(points[m].get_function_value() - (sum_w_f / sum_w));//vektor oshibok
-        if (isnan(points[m].get_function_value() - (sum_w_f / sum_w))) {
-            cout << points[m].GetX() << " " << points[m].GetY() << " " << n << " " << t << " " << k << endl;
-        }
-       // printf("%f\n", points[m].get_function_value() - (sum_w_f / sum_w));
-        cluster.clear();
-    }
-    for (i = 0; i < N; i++) {
-        sum_f = sum_f + ((points[i].get_function_value() - mean_f) * (points[i].get_function_value() - mean_f));
-        sum_eps = sum_eps + eps[i] * eps[i];
-    }
-    R = 1 - sum_eps / sum_f;//koefficient oshibki
-    w.clear();
-    eps.clear();
-    edges.clear();
-    clusters.clear();
+    // R² is undefined for a constant target. A negative value is valid.
+    if (total > 0) R = static_cast<double>(1 - residual / total);
 }
-double prediction::Gauss(double x) { return exp(-(x * x) / 2); }
-//void prediction::delaunay_fprintf(vector <Point> points, int k, vector<vector<bool>> ed) {
-//    // prints algorithm's state
-//    ofstream edges("dl " + to_string(k) + ".txt"), g("dl " + to_string(k) + ".plt");
-//    for (int i = 0; i < points.size(); ++i) {
-//        for (int j = i + 1; j < points.size(); ++j) {
-//            if (ed[i][j]) {
-//                edges << points[i].GetX() << " " << points[i].GetY() << " " << i << endl;
-//                edges << points[j].GetX() << " " << points[j].GetY() <<" "<< j << endl << endl;
-//            }
-//        }
-//    }
-//    g << "set size square\n" << "set palette\n" << "plot 'dl "<<k<<".txt' with lines\n";
-//}

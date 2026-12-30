@@ -1,4 +1,5 @@
 #include "Find_cluster.h"
+#include "Output.h"
 
 Find_cluster::Find_cluster() { number_clusters_in_find_cluster = number_points_in_find_cluster = delta = k = t = p = 0; }
 
@@ -49,20 +50,16 @@ void Find_cluster::add_cluster(Cluster c)
     }
     return D;
 }
-void Find_cluster::create_binary(Field *field, double delta)
+void Find_cluster::create_binary(Field* field, double delta)
 {
-    int N = field->get_number_points_in_field();
-    vector <double> D = field->get_dist_mat();
-    for (int i = 0; i < N; i++)
-    {
-        for (int j = 0; j < N; j++)
-        {
-            if (D[i*N + j] < delta) binary.push_back(1);
-            else binary.push_back(0);
-        }
-    }
-    D.clear();
+    if (!field) throw invalid_argument("Field does not exist");
+    const size_t n = field->get_number_points_in_field();
+    const auto distances = field->get_dist_mat();
+    if (!n || distances.size() != n * n) throw invalid_argument("Create MATRIX first");
+    binary.resize(distances.size());
+    for (size_t i = 0; i < distances.size(); ++i) binary[i] = distances[i] < delta;
 }
+
 vector<int> Find_cluster::get_binary()
 {
     return binary;
@@ -124,8 +121,8 @@ void Find_cluster::print_wave_algorithm(Field *field)
     s_2.append(".txt");
     s_3.append(s_1);
     s_3.append(".plt");
-    ofstream f(s_2), g(s_3);
-    g << "set size square\n" << "set palette\n" << "plot 'Wave " << s_1 << ".txt' palette title 'Wave, delta=" << delta << "\n";
+    OutputFile f(s_2), g(s_3);
+    g << "set size square\n" << "set palette\n" << "plot 'Wave " << s_1 << ".txt' palette title 'Wave, delta=" << delta << "'\n";
     for (int i = 0; i < number_clusters_in_find_cluster; i++) clusters[i].print_cluster(f, field);
     f.close();
     g.close();
@@ -152,9 +149,9 @@ void Find_cluster::print_dbscan_algorithm(Field *field, vector <int>& cpd)
     s_6.append(".txt");
     s_7.append(s_1);
     s_7.append(".plt");
-    ofstream f(s_2), g(s_3), f_1(s_4), f_2(s_5), f_3(s_6);
+    OutputFile f(s_2), g(s_3), f_1(s_4), f_2(s_5), f_3(s_6);
 
-    g << "set size square\n" << "set palette\n" << "plot 'DBSCAN " << s_1 << ".txt' palette title 'DBSCAN, delta=" << delta << ", k=" << k << "\n";
+    g << "set size square\n" << "set palette\n" << "plot 'DBSCAN " << s_1 << ".txt' palette title 'DBSCAN, delta=" << delta << ", k=" << k << "'\n";
     for (int i = 0; i < number_clusters_in_find_cluster; i++) clusters[i].print_cluster(f, field);
     f.close();
     g.close();
@@ -187,8 +184,8 @@ void Find_cluster::print_k_means_algorithm(Field *field)
     s_3.append(".plt");
     c.append(s_1);
     c.append(".txt");
-    ofstream f(s_2), g(s_3), h(c);
-    g << "set size square\n" << "set palette\n" << "plot 'k means " << s_1 << ".txt' palette notitle"  << ",\\" << "\n" << "'k means_centers " << s_1 << ".txt' w p pt 15 ps 2 lc rgb 'black' title 'k means, k=" << k <<"\n";
+    OutputFile f(s_2), g(s_3), h(c);
+    g << "set size square\n" << "set palette\n" << "plot 'k means " << s_1 << ".txt' palette notitle"  << ",\\" << "\n" << "'k means_centers " << s_1 << ".txt' w p pt 15 ps 2 lc rgb 'black' title 'k means, k=" << k <<"'\n";
     for (int i = 0; i < number_clusters_in_find_cluster; i++) clusters[i].print_cluster(f, field);
     for (int i = 0; i < number_clusters_in_find_cluster; i++)
     {
@@ -208,9 +205,9 @@ void Find_cluster::print_em_algorithm(Field *field)
     s_2.append(".txt");
     s_3.append(s_1);
     s_3.append(".plt");
-    ofstream f(s_2), g(s_3);
+    OutputFile f(s_2), g(s_3);
 
-    g << "set size square\n" << "set palette\n" << "plot 'EM " << s_1 << ".txt' palette title 'em, k=" << k << "\n";
+    g << "set size square\n" << "set palette\n" << "plot 'em " << s_1 << ".txt' palette title 'em, k=" << k << "'\n";
     for (int i = 0; i < number_clusters_in_find_cluster; i++) clusters[i].print_cluster(f, field);
     f.close();
     g.close();
@@ -228,8 +225,8 @@ void Find_cluster::print_kmcores_algorithm(Field *field, vector<vector<Point>>& 
     c.append(s_1);
     c.append(".txt");
 
-    ofstream f(s_2), g(s_3), h(c);
-    g << "set size square\n" << "set palette\n" << "plot 'kmcores " << s_1 << ".txt' palette notitle" << ",\\" << "\n" << "'kmcores_cores " << s_1 << ".txt' w p pt 15 ps 2 lc rgb 'black' title 'kmcores, k=" << k << ", p=" << p << "\n";
+    OutputFile f(s_2), g(s_3), h(c);
+    g << "set size square\n" << "set palette\n" << "plot 'kmcores " << s_1 << ".txt' palette notitle" << ",\\" << "\n" << "'kmcores_cores " << s_1 << ".txt' w p pt 15 ps 2 lc rgb 'black' title 'kmcores, k=" << k << ", p=" << p << "'\n";
     for (int i = 0; i < number_clusters_in_find_cluster; i++) clusters[i].print_cluster(f, field);
     for (int i = 0; i < number_clusters_in_find_cluster; i++)
     {
@@ -256,8 +253,8 @@ void Find_cluster::print_forel_algorithm(Field *field)
     s_3.append(".plt");
     c.append(s_1);
     c.append(".txt");
-    ofstream f(s_2), g(s_3), h(c);
-    g << "set size square\n" << "set palette\n" << "plot 'forel " << s_1 << ".txt' palette notitle" << ",\\" << "\n" << "'forel_centers " << s_1 << ".txt' w p pt 15 ps 2 lc rgb 'black' title 'forel, R=" << delta << "\n";
+    OutputFile f(s_2), g(s_3), h(c);
+    g << "set size square\n" << "set palette\n" << "plot 'forel " << s_1 << ".txt' palette notitle" << ",\\" << "\n" << "'forel_centers " << s_1 << ".txt' w p pt 15 ps 2 lc rgb 'black' title 'forel, R=" << delta << "'\n";
     for (int i = 0; i < number_clusters_in_find_cluster; i++) clusters[i].print_cluster(f, field);
     for (int i = 0; i < number_clusters_in_find_cluster; i++)
     {
@@ -277,8 +274,8 @@ void Find_cluster::print_ha_algorithm(Field *field)
     s_2.append(".txt");
     s_3.append(s_1);
     s_3.append(".plt");
-    ofstream f(s_2), g(s_3);
-    g << "set size square\n" << "set palette\n" << "plot 'ha " << s_1 << ".txt' palette title 'ha, k=" << k << ", t=" << t << "\n";
+    OutputFile f(s_2), g(s_3);
+    g << "set size square\n" << "set palette\n" << "plot 'ha " << s_1 << ".txt' palette title 'ha, k=" << k << ", t=" << t << "'\n";
     for (int i = 0; i < number_clusters_in_find_cluster; i++) clusters[i].print_cluster(f, field);
     f.close();
     g.close();
@@ -292,7 +289,7 @@ void Find_cluster::print_binary_algorithm(Field* field)
     s_2.append(".txt");
     s_3.append(s_1);
     s_3.append(".plt");
-    ofstream f(s_2), g(s_3);
+    OutputFile f(s_2), g(s_3);
     g << "set size square\n" << "set palette\n" << "plot 'Binary " << s_1 << ".txt' with lines" << "\n";
     int n = field->get_number_points_in_field();
     vector<Point> points = field->get_points_from_field();

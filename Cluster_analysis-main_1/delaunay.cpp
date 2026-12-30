@@ -1,208 +1,90 @@
 #include "delaunay.h"
+#include "Output.h"
+#include <algorithm>
+#include <limits>
+#include <numeric>
 
-void delaunay::delaunay_(vector <Point> points) {
-   int n = points.size();
-        //sortiruem tochki po x koordinate
-   int min_x = 0;
-   int iter = 0;
-   vector<vector<int>>triangles;
-   for (int i = 0; i < n; i++)
-   {
-       if (points[i].GetX() < points[min_x].GetX())
-       {
-           min_x = i;
-       }
-   }
-        vector<vector<bool>> edge(n, vector<bool>(n, false));
-        Edge = edge;
-        //ishchem rebro minimal'noj vypukloj obolochki
-        //pervaya vershina - samaya levaya tochka
-        //vtoruyu ishchem tak, chtoby vse ostal'nye tochki byli po odnu iz storon ot rebra
+namespace {
+// Signed double area works for vertical as well as horizontal edges.
+long double orient(const Point& a, const Point& b, const Point& c) {
+    long double x = b.GetX() - a.GetX(), y = b.GetY() - a.GetY();
+    return x * (c.GetY() - a.GetY()) - y * (c.GetX() - a.GetX());
+}
+}
 
-        int min_i = 0;
-        double min_angle = 90;
-        for (int i = 0; i < n; ++i) {
-            if (i != min_x) {
-                Point temp = Point(points[min_x].GetX(),
-                    points[i].GetY());
-                vector <Point> temp_edge = { temp, points[i] };
-                double curr_angle = delaunay_angle_to_edge(temp_edge, points[min_x]);
-                if (min_angle > curr_angle) {
-                    min_angle = curr_angle;
-                    min_i = i;
+void delaunay::delaunay_(const vector<Point>& points, bool save_steps) {
+    const int n = static_cast<int>(points.size());
+    Edge.assign(n, vector<bool>(n, false));
+    if (n < 2) return;
+
+    vector<int> order(n);
+    iota(order.begin(), order.end(), 0);
+    sort(order.begin(), order.end(), [&](int i, int j) {
+        if (points[i].GetX() != points[j].GetX()) return points[i].GetX() < points[j].GetX();
+        if (points[i].GetY() != points[j].GetY()) return points[i].GetY() < points[j].GetY();
+        return i < j;
+    });
+    vector<int> unique;
+    for (int i : order) {
+        if (!unique.empty() && (points[unique.back()] - points[i]).length() == 0) {
+            // Coincident samples have the same location in the triangulation.
+            Edge[i][unique.back()] = Edge[unique.back()][i] = true;
+        } else unique.push_back(i);
+    }
+
+    int iter = 0;
+    if (unique.size() > 1) {
+        // Start on a supporting edge, with the remaining points on its left.
+        int a = unique.front(), b = unique[1];
+        for (int i : unique) {
+            if (i == a) continue;
+            auto side = orient(points[a], points[b], points[i]);
+            if (side < 0 || (side == 0 && (points[a] - points[i]).length() <
+                                         (points[a] - points[b]).length())) b = i;
+        }
+        vector<pair<int, int>> frontier;
+        auto add_edge = [&](int u, int v) {
+            if (Edge[u][v]) return;
+            Edge[u][v] = Edge[v][u] = true;
+            frontier.emplace_back(u, v);
+        };
+        add_edge(a, b);
+        for (size_t head = 0; head < frontier.size(); ++head) {
+            auto [u, v] = frontier[head];
+            int third = -1;
+            long double best = numeric_limits<long double>::infinity();
+            for (int i : unique) {
+                if (i == u || i == v) continue;
+                long double cross = orient(points[u], points[v], points[i]);
+                if (cross <= 0) continue;
+                // The maximum subtended angle has the minimum cotangent.
+                Point x = points[u] - points[i], y = points[v] - points[i];
+                long double dot = static_cast<long double>(x.GetX()) * y.GetX()
+                                + static_cast<long double>(x.GetY()) * y.GetY();
+                if (dot / cross < best) {
+                    best = dot / cross;
+                    third = i;
                 }
             }
-        }
-
-        //najdennoe rebro - pervoe bazovoe rebro
-        vector<vector <int>> baselines;
-        vector <int> edge_ = { min_i, min_x };
-        baselines.push_back(edge_);
-       
-        Edge[min_x][min_i] = true;
-        Edge[min_i][min_x] = true;//dobavlyaem rebro v triangulyaciyu
-
-        //ishchem iz ostal'nyh tochek takuyu, chto ona smotrit na rebro pod naibol'shim uglom
-        int max_i = 0;
-        double max_angle = 0;
-        for (int i = 0; i < n; ++i)
-        {
-            Point vec_1(points[baselines[0][1]].GetX() - points[i].GetX(), points[baselines[0][1]].GetY() - points[i].GetY());
-            Point vec_2(points[baselines[0][0]].GetX() - points[i].GetX(), points[baselines[0][0]].GetY() - points[i].GetY());
-            if (!((vec_1.length() < 0.000001) || (vec_2.length() < 0.000001))) {
-                vector <Point> edge = { points[baselines[0][0]], points[baselines[0][1]] };
-                double curr_angle = delaunay_angle_to_edge(edge, points[i]);
-                if (max_angle < curr_angle) {
-                    max_angle = curr_angle;
-                    max_i = i;
-                }
-               
-
+            if (third >= 0) {
+                add_edge(u, third);
+                add_edge(third, v);
+                if (save_steps) delaunay_fprintf_iter(iter++, points);
+            } else if (head == 0) {
+                // All locations are collinear. Connect consecutive locations only.
+                for (size_t i = 1; i < unique.size(); ++i)
+                    Edge[unique[i-1]][unique[i]] = Edge[unique[i]][unique[i-1]] = true;
             }
         }
-
-        //dobavlyaem dva novyh bazovyh rebra
-        Edge[baselines[0][0]][max_i] = true;
-        Edge[max_i][baselines[0][0]] = true;
-         edge_ = { baselines[0][0], max_i };
-        baselines.push_back(edge_);
-        Edge[baselines[0][1]][max_i] = true;
-        Edge[max_i][baselines[0][1]] = true;
-        edge_ = { max_i, baselines[0][1] };
-        baselines.push_back(edge_);
-
-        vector<int> triangle;
-        triangles.push_back(triangle);
-        triangles[0].push_back(max_i);
-        triangles[0].push_back(baselines[0][1]);
-        triangles[0].push_back(baselines[0][0]);
-        triangle.clear();
-
-        baselines.erase(baselines.cbegin());//staroe bazovoe rebro ubiraem
-
-        delaunay_base_run(baselines, points,  triangles, iter);//povtoryaem dlya sleduyushchego bazovogo rebra
-       // delaunay_fprintf(points);
-        triangles.clear();
-        baselines.clear();
-        edge_.clear();
+    }
+    if (save_steps) {
+        if (!iter) delaunay_fprintf_iter(iter++, points);
         gif(iter - 1);
-    
-}
-
-void delaunay::delaunay_base_run(vector<vector <int>>& baselines, vector <Point> points, vector<vector<int>>& triangles, int &iter) {
-
-    double k, b;
-    int max_i=0;
-    int p, m = 0;
-    bool started = false;
-    double max_angle = 0;
-
-    int n = triangles.size();
-    //rassmotrim ocherednoe bazovoe rebro
-    for (int i = 0; i < n; ++i)//proveryaem skol'ko granej primykaet k rebru(ih ne bol'she dvuh)
-    {
-        if ( (((triangles[i][0] == baselines[0][0]) && (triangles[i][1] == baselines[0][1]))) || ((triangles[i][0] == baselines[0][1]) && (triangles[i][1] == baselines[0][0])))
-        {
-            p = triangles[i][2];//zapominaem tret'yu vershinu grani
-            m++;
-        }
-        if ((((triangles[i][0] == baselines[0][0]) && (triangles[i][2] == baselines[0][1]))) || ((triangles[i][0] == baselines[0][1]) && (triangles[i][2] == baselines[0][0])))
-        {
-            p = triangles[i][1];//zapominaem tret'yu vershinu grani
-            m++;
-        }
-        if ((((triangles[i][1] == baselines[0][0]) && (triangles[i][2] == baselines[0][1]))) || ((triangles[i][1] == baselines[0][1]) && (triangles[i][2] == baselines[0][0])))
-        {
-            p = triangles[i][0];//zapominaem tret'yu vershinu grani
-            m++;
-        }
-        if (m > 1)
-        {
-            break;
-        }
-    }
-
-    if (m == 1)//esli u rebra uzhe est' dve grani, to s nim bol'she nichego ne delaem
-    {
-        //k, b - koefficienty uravneniya pryamoj y = k*x + b, na kotoroj lezhit rebro
-        k = (points[baselines[0][0]].GetY() - points[baselines[0][1]].GetY()) / (points[baselines[0][0]].GetX() - points[baselines[0][1]].GetX());
-       // b = (points[baselines[0][1]].GetY() * points[baselines[0][0]].GetX() - points[baselines[0][0]].GetY() * points[baselines[0][1]].GetX()) / (points[baselines[0][0]].GetX() - points[baselines[0][1]].GetX());
-        vector <Point> edge = { points[baselines[0][0]], points[baselines[0][1]] };
-        b = points[baselines[0][0]].GetY() - k * points[baselines[0][0]].GetX();
-        //ishchem tochku, kotoraya smotrit na rebro pod naibol'shim uglom
-        int q = points.size();
-        for (int i = 0; i < q; ++i) {
-            
-            Point vec_1(points[baselines[0][1]].GetX() - points[i].GetX(), points[baselines[0][1]].GetY() - points[i].GetY());
-            Point vec_2(points[baselines[0][0]].GetX() - points[i].GetX(), points[baselines[0][0]].GetY() - points[i].GetY());
-            if (!( (vec_1.length()<0.00001) || (vec_2.length() < 0.00001) )) {
-
-                //novaya tochka i tret'ya tochka grani bazovogo rebra dolzhny byt' po raznye storony
-                if ((points[p].GetY() - k * points[p].GetX() - b) * (points[i].GetY() - k * points[i].GetX() - b) < 0)
-                {
-                    started = true;
-                    double curr_angle = delaunay_angle_to_edge(edge, points[i]);
-                    if (max_angle < curr_angle) {
-                        max_angle = curr_angle;
-                        max_i = i;
-                    }
-                   
-                }
-            }
-        }
-        edge.clear();
-    }
-    //esli nashli nuzhnuyu tochku, to dobavlyaem novye rebra v triangulyaciyu
-    //novye ryobra dobavlyaem v bazovye ryobra
-    if (started) {
-       // if (!(Edge[baselines[0][0]][max_i] && Edge[baselines[0][1]][max_i]))
-       // {
-            vector<int> triangle;
-            triangles.push_back(triangle);
-            triangles[n].push_back(max_i);
-            triangles[n].push_back(baselines[0][1]);
-            triangles[n].push_back(baselines[0][0]);
-        //}
-        if (!Edge[baselines[0][0]][max_i]) {
-            Edge[baselines[0][0]][max_i] = true;
-            Edge[max_i][baselines[0][0]] = true;
-            vector <int> edge_ = { baselines[0][0], max_i };
-            baselines.push_back(edge_);
-            edge_.clear();
-        }
-        if (!Edge[baselines[0][1]][max_i]) {
-            Edge[baselines[0][1]][max_i] = true;
-            Edge[max_i][baselines[0][1]] = true;
-            vector <int> edge_ = { max_i, baselines[0][1] };
-            baselines.push_back(edge_);
-            edge_.clear();
-        }
-        triangle.clear();
-    }
-    baselines.erase(baselines.cbegin());//staroe bazovoe rebro ubiraem
-    delaunay_fprintf_iter(iter, points);
-    iter++;
-    if (!baselines.empty()) {//poka est' bazovye ryobra prodolzhaem algoritm
-        delaunay_base_run(baselines, points,  triangles, iter);
     }
 }
 
-double delaunay::delaunay_angle_to_edge(vector <Point>& edge, Point c) {
-    Point vec_1(edge[0].GetX() - c.GetX(), edge[0].GetY() - c.GetY());
-    Point vec_2(edge[1].GetX() - c.GetX(), edge[1].GetY() - c.GetY());
-    double dist_a = (c - edge[0]).length();
-    double dist_b = (c - edge[1]).length();
-    double sc_product = vec_1.GetX() * vec_2.GetX() + vec_1.GetY() * vec_2.GetY();
-    double angle = 180 * acos(sc_product / dist_a / dist_b) / (3.1415);
-    if (isnan(angle)) {
-        return 90;
-    }
-    return angle;
-}
-
-void delaunay::delaunay_fprintf(vector <Point>& points) {
-    // prints algorithm's state
-    ofstream edges("Algorithms//delaunay//dl.txt"), g("Algorithms//delaunay//dl.plt");
+void delaunay::delaunay_fprintf(const vector<Point>& points) {
+    OutputFile edges("Algorithms//delaunay//dl.txt"), g("Algorithms//delaunay//dl.plt");
     int q = points.size();
     for (int i = 0; i < q; ++i) {
         for (int j = i + 1; j < q; ++j) {
@@ -216,13 +98,8 @@ void delaunay::delaunay_fprintf(vector <Point>& points) {
     g.close();
     edges.close();
 }
-vector<vector<bool>> delaunay::get_edge()
-{
-    return Edge;
-}
-void delaunay::delaunay_fprintf_iter(int iteration, vector <Point>& points) {
-    ofstream edges("Algorithms//delaunay//dl_" + to_string(iteration) + ".txt");
-   // ofstream g("Algorithms//delaunay//dl" + to_string(iteration)+ ".plt");
+void delaunay::delaunay_fprintf_iter(int iteration, const vector<Point>& points) {
+    OutputFile edges("Algorithms//delaunay//dl_" + to_string(iteration) + ".txt");
     int q = points.size();
     for (int i = 0; i < q; ++i) {
         for (int j = i + 1; j < q; ++j) {
@@ -232,12 +109,12 @@ void delaunay::delaunay_fprintf_iter(int iteration, vector <Point>& points) {
             }
         }
     }
-    //g << "set size square\n" << "set palette\n" << "plot " << "'dl" + to_string(iteration) + ".txt'" <<" with lines\n";
+    edges.close();
 }
 void delaunay::gif(int iter)
 {
     string Animate = "Algorithms//delaunay//delaunay_Animate.plt";
-    ofstream Anim;
+    OutputFile Anim;
     Anim.open(Animate);
     Anim << "set xrange[-15:20] " << endl;
     Anim << "set yrange[-15:20] " << endl;

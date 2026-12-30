@@ -1,476 +1,221 @@
 #include "Interface.h"
+#include <cctype>
+#include <type_traits>
+#include <stdexcept>
 
-Interface::Interface(bool write_log, Controller *c)
-    :write_log(write_log), cc(c) {
-    if (write_log) {
-        log_file_name = "log.txt";
-        logger = ofstream(log_file_name);
-        if (!logger.is_open()) {
-            cout << "Error while writing logs" << endl;
-            this->write_log = false;
+namespace {
+void uppercase(string& word) {
+    for (char& ch : word) ch = static_cast<char>(toupper(static_cast<unsigned char>(ch)));
+}
+
+bool more(istringstream& stream) {
+    stream >> ws;
+    return !stream.eof();
+}
+
+template<class T>
+void read_value(istringstream& stream, T& value) {
+    if (!(stream >> value) || (!stream.eof() && !isspace(stream.peek())))
+        throw invalid_argument("Missing or invalid parameter. See HELP");
+    if constexpr (is_floating_point_v<T>) {
+        if (!isfinite(value)) throw invalid_argument("Expected a finite number");
+    }
+}
+
+template<class... Args>
+void parameters(istringstream& stream, Args&... args) {
+    (read_value(stream, args), ...);
+    if (more(stream)) throw invalid_argument("Unexpected parameter. See HELP");
+}
+
+void check(int status) {
+    if (status == -1) throw invalid_argument("Create a nonempty field with GC first");
+    if (status == -2) throw invalid_argument("This command is unavailable in the current field state. "
+                                             "Edit before MATRIX and analyze after MATRIX");
+    if (status) throw runtime_error("Command failed");
+}
+}
+
+Interface::Interface(bool enabled, Controller* c)
+    : write_log(enabled), cc(c), log_file_name("log.txt") {
+    if (enabled) {
+        logger.open(log_file_name);
+        if (!logger) {
+            cerr << "Cannot open " << log_file_name << endl;
+            write_log = false;
+            cc->set_logging(false);
         }
     }
 }
 
-Interface::~Interface() {
-    if (logger.is_open()) {
-        logger.close();
-    }
-}
-
 int Interface::run() {
-    // the function asks commands from console until gets the command exit
     cout << "Type HELP to see the list of supported commands." << endl;
-    string cur_command; // command with parameters
-    getline(cin, cur_command);
-    while (manager(cur_command) != -1) {
-        getline(cin, cur_command);
-    }
+    string command;
+    while (getline(cin, command) && manager(command) != -1) {}
     return 0;
 }
 
 void Interface::log(const string& s) {
-    // writes s to log file
-    if (write_log) {
-        logger << s << endl;
-    }
+    if (write_log) logger << s << endl;
 }
 
 void Interface::show(const string& s) {
-    // writes s to console and to log file
     cout << s << endl;
     log("< " + s);
 }
 
 int Interface::run(ifstream& inp) {
-    /* runs the program from filestream
-     * -1 - file not found
-     */
     if (!inp.is_open()) {
         show("File not found");
         return -1;
     }
-    string cur_command_str;
-    getline(inp, cur_command_str);
-    while (manager(cur_command_str) != -1 && !inp.eof()) {
-        getline(inp, cur_command_str);
-    }
+    string command;
+    while (getline(inp, command) && manager(command) != -1) {}
     return 0;
 }
 
-int Interface::manager(const string& cur_command) {
-    /* gets command for controller and sends it;
-     * returns -1 for exit;
-     */
-    log("> " + cur_command);
-    cout << cur_command << endl;
-    stringstream ss(cur_command);
-    string main;
-    ss >> main;
-    for (auto& c : main) c = toupper(c);
-    if (main == "HELP") {
-        // output of manual
-        string manual;
-        cc->get_help(manual);
-        log("help.txt");
-            ifstream help(manual);
-            if (!help.is_open()) {
-                show("Manual file not found");
-                log("$ " + manual);
+int Interface::manager(const string& line) {
+    istringstream args(line);
+    string command;
+    if (!(args >> command) || command.front() == '#') return 0;
+    log("> " + line);
+    cout << line << endl;
+    uppercase(command);
+    try {
+        if (command == "EXIT") {
+            parameters(args);
+            show("Finishing...");
+            return -1;
+        } else if (command == "HELP") {
+            parameters(args);
+            string manual;
+            cc->get_help(manual);
+            ifstream file(manual);
+            if (!file) throw runtime_error("Manual file not found");
+            string text;
+            while (getline(file, text)) show(text);
+        } else if (command == "LOG") {
+            if (!more(args)) {
+                show(write_log ? "Logs are being written" : "Logs are not being written");
+                return 0;
             }
-            else {
-                string cur_line;
-                log("* file print:");
-                while (getline(help, cur_line)) {
-                    printf("%s\n", cur_line.c_str());
-                    log("< " + cur_line);
-                }
-                help.close();
+            int flag;
+            parameters(args, flag);
+            if (flag != 0 && flag != 1) throw invalid_argument("Use LOG 0 or LOG 1");
+            if (flag == 0 && !logger.is_open()) {
+                logger.open(log_file_name, ios::app);
+                if (!logger) throw runtime_error("Cannot open " + log_file_name);
             }
-        
-    }
-    else if (main == "GC") {
-        // generation of cloud(s)
-            double x, y, disp_x, disp_y;
-            int dots = 100;
-            ss >> x >> y >> disp_x >> disp_y >> dots;
-           // show("gc " + to_string(x) + " " + to_string(y) + " " + to_string(disp_x) + " " + to_string(disp_y) + " " + to_string(dots));
-            int err = cc->add_cloud_in_field(x, y, disp_x, disp_y, dots);
-            if (err == -1)
-            {
-                show(" Error: field in readonly mode");
-            }
-            else
-            {
-                show("Cloud created");
-            }
-        
-    }
-    else if (main == "LOG") {
-        string b;
-        ss >> b;
-        if (b == "1") {
-            write_log = true;
-            show("Writing logs started");
-        }
-        else if (b == "0") {
-            write_log = false;
-            show("Writing logs stopped");
-        }
-        else if (write_log) {
-            show("Logs are being written");
-        }
-        else {
-            show("Logs are not being written");
-        }
-    }
-    else if (main == "PRINTF") {
-        int err = cc->print_field();
-        if (err == -1)
-        {
-            show("Field doesn't exist.");
-        }
-        else if (err == -2) {
-            show("Field is not in readonly state");
-        }
-        else
-        {
-            show("field printed");
-        }
-    }
-    else if (main == "HISTOGRAM") {
-        int pieces;
-        ss >> pieces;
-       int err = cc->creat_field_histogram(pieces);
-       if (err == -1)
-       {
-           show("Field doesn't exist.");
-       }
-       else if (err == -2) {
-           show("Field is not in readonly state");
-       }
-       else {
-           show("Histogram saved to Field histogram for first coordinate.txt and Field histogram for second coordinate.txt");
-       }
-    }
-    else if (main == "EXIT") {
-        show("Finishing...");
-        return -1;
-    }
-    else if (main == "BUFFER") {
-        string operation;
-        ss >> operation;
-        for (auto& c : operation) c = toupper(c);
-        if (operation == "UNLOAD") {
-            int err = cc->upload_all_clouds_from_buffer_in_field();
-            if (err == -1) {
-                show("Field in readonly mode");
-            }
-            else {
+            cc->set_logging(flag == 0);
+            write_log = flag == 0;
+            show(write_log ? "Writing logs started" : "Writing logs stopped");
+        } else if (command == "GC") {
+            double x, y, sx, sy;
+            int n = 100;
+            read_value(args, x);
+            read_value(args, y);
+            read_value(args, sx);
+            read_value(args, sy);
+            if (more(args)) parameters(args, n);
+            check(cc->add_cloud_in_field(x, y, sx, sy, n));
+            show("Cloud created");
+        } else if (command == "BUFFER") {
+            string operation;
+            read_value(args, operation);
+            uppercase(operation);
+            if (operation == "ADD") {
+                if (more(args)) {
+                    int id;
+                    parameters(args, id);
+                    check(cc->add_cloud_from_field_in_buffer(id));
+                } else check(cc->add_all_clouds_from_field_in_buffer());
+                show("Added to buffer");
+            } else if (operation == "UNLOAD") {
+                parameters(args);
+                check(cc->upload_all_clouds_from_buffer_in_field());
                 show("Buffer unloaded to the field");
-            }
-        }
-        else if (operation == "ADD") {
-            int cloud_id;
-            ss >> cloud_id;
-            int err = cc->add_cloud_from_field_in_buffer(cloud_id);
-            if (err == -1)
-            {
-                show("Field doesn't exist.");
-            }
-            else if (err == -2) {
-                show("Field in readonly mode");
-            }
-            else {
-                show("Cloud ¹" + to_string(cloud_id) + " added to buffer");
-            }
-        }
-        else if (operation == "ROTATE") {
-            double angle;
-            ss >> angle;
-            int err = cc->turn_all_clouds_in_bufffer(angle);
-            if (err == -1) {
-                show("Field in readonly mode");
-            }
-            else {
-                show("Buffer rotated");
-            }
-        }
-        else if (operation == "ZOOM") {
-            double k;
-            ss >> k;
-            int err = cc->compression_all_clouds_in_buffer(k);
-            if (err == -1) {
-                show("Field in readonly mode");
-            }
-            else {
-                show("Buffer zoomed");
-            }
-        }
-        else if (operation == "SHIFT") {
-            double x, y;
-            ss >> x >> y;
-            int err = cc->shift_all_clouds_in_buffer(Point(x, y));
-            if (err == -1) {
-                show("Field in readonly mode");
-            }
-            else {
+            } else if (operation == "SHIFT") {
+                double x, y;
+                parameters(args, x, y);
+                check(cc->shift_all_clouds_in_buffer(Point(x, y)));
                 show("Buffer shifted");
-            }
-        }
-        else {
-            // something went wrong
-            show("Unknown buffer operation. Check your input and try again.");
-            show("Type HELP to see the list of supported commands");
-        }
-    }
-    else if (main == "MATRIX") {
-        if (cc->matrix() == -1) {
-            show("Field not found");
-        }
-        else {
+            } else if (operation == "ROTATE" || operation == "ZOOM") {
+                double value;
+                parameters(args, value);
+                if (operation == "ROTATE") check(cc->turn_all_clouds_in_bufffer(value));
+                else check(cc->compression_all_clouds_in_buffer(value));
+                show(operation == "ROTATE" ? "Buffer rotated" : "Buffer zoomed");
+            } else throw invalid_argument("Unknown buffer operation");
+        } else if (command == "MATRIX") {
+            parameters(args);
+            check(cc->matrix());
             show("Field is readonly now. You can analyze it.");
-            show("Type HELP to see what you can do");
-        }
-    }
-    else if (main == "BINARY") {
-    //creating matrix of incidences
-    double delta;
-    ss >> delta;
-    int err = cc->binary(delta);
-    if (err == 0) {
-        show("Incidence matrix is created. Now you can run clustering");
-    }
-    else if (err == -1) {
-        show("Field not found");
-    }
-    else 
-    {
-        show("Field is not in readonly state.");
-    }
-    }
-    else if (main == "WAVE") {
-        double delta;
-        ss >> delta;
-        int err = cc->wave(delta);
-        //show("Clustering...");
-        if (err == 0) {
+        } else if (command == "PRINTF") {
+            parameters(args);
+            check(cc->print_field());
+            show("Field printed");
+        } else if (command == "HISTOGRAM") {
+            int bins;
+            parameters(args, bins);
+            check(cc->creat_field_histogram(bins));
+            show("Histogram saved");
+        } else if (command == "INFOFINDCLUSTER" || command == "INFOFC") {
+            parameters(args);
+            vector<Find_cluster> results;
+            check(cc->get_find_clusters(results));
+            for (size_t i = 0; i < results.size(); ++i) {
+                auto& result = results[i];
+                string name = result.get_alg();
+                string msg = to_string(i) + ": alg - " + name;
+                if (name == "Binary" || name == "Wave" || name == "forel" || name == "DBSCAN")
+                    msg += "; d = " + to_string(result.get_delta());
+                if (result.get_k()) msg += "; k = " + to_string(result.get_k());
+                if (result.get_p()) msg += "; p = " + to_string(result.get_p());
+                if (result.get_t()) msg += "; t = " + to_string(result.get_t());
+                show(msg + "; clusters: " + to_string(result.get_number_clusters_in_find_cluster()));
+            }
+        } else if (command == "STREE") {
+            parameters(args);
+            check(cc->tree());
+            show("Spanning tree completed");
+        } else if (command == "DELAUNAY") {
+            parameters(args);
+            check(cc->tri_delaunay());
+            show("Triangulation completed");
+        } else if (command == "INTER") {
+            double x, y, value = 0;
+            parameters(args, x, y);
+            int status = cc->function_interpolation(Point(x, y), value);
+            if (status != -3) check(status);
+            auto score = cc->interpolation_score();
+            string message = status == -3 ? "Low interpolation quality " : "Interpolation completed ";
+            show(message + to_string(value) + ", R^2 = " + (score ? to_string(*score) : "undefined"));
+        } else if (command == "BINARY" || command == "WAVE" || command == "FOREL") {
+            double d;
+            parameters(args, d);
+            if (command == "BINARY") check(cc->binary(d));
+            else if (command == "WAVE") check(cc->wave(d));
+            else check(cc->forel(d));
+            show(command == "BINARY" ? "Incidence matrix is created" : "Field is clustered");
+        } else if (command == "DBSCAN") {
+            double delta;
+            int k;
+            parameters(args, delta, k);
+            check(cc->dbscan(delta, k));
             show("Field is clustered");
-        }
-        else if (err == -1) {
-            show("Field doesn't exist. Type GC to create the clouds");
-        }
-        else
-        {
-            show("Field is not in readonly state.");
-        }
-
-    }
-    else if (main == "DBSCAN") {
-        int k;
-        double delta;
-        ss >> delta >> k;
-       // show("Clustering...");
-      int err =  cc->dbscan(delta, k);
-      if (err == 0) {
-          show("Field is clustered");
-      }
-      else if (err == -1) {
-          show("Field doesn't exist. Type GC to create the clouds");
-      }
-      else
-      {
-          show("Field is not in readonly state.");
-      }
-    }
-    else if (main == "INFOFINDCLUSTER" || main == "INFOFC") {
-    vector<Find_cluster> searches;
-    int err = cc->get_find_clusters(searches);
-    if (err == -1)
-    {
-        show("Field is not in readonly state.");
-    }
-    else {
-        int n = searches.size();
-        for (int i = 0; i < n; ++i)
-        {
-            if (searches[i].get_alg() == "Wave" || searches[i].get_alg() == "forel")
-            {
-                show(to_string(i) + ": alg - " + searches[i].get_alg() + "; d = " + to_string(searches[i].get_delta()) + "; clusters: "
-                    + to_string(searches[i].get_number_clusters_in_find_cluster()));
-            }
-            if (searches[i].get_alg() == "DBSCAN")
-            {
-                show(to_string(i) + ": alg - " + searches[i].get_alg() + "; d = " + to_string(searches[i].get_delta()) + "; k = " + to_string(searches[i].get_k()) + "; clusters: "
-                    + to_string(searches[i].get_number_clusters_in_find_cluster()));
-            }
-            if (searches[i].get_alg() == "k means" || searches[i].get_alg() == "EM")
-            {
-                show(to_string(i) + ": alg - " + searches[i].get_alg() + "; k = " + to_string(searches[i].get_k()) + "; clusters: "
-                    + to_string(searches[i].get_number_clusters_in_find_cluster()));
-            }
-            if (searches[i].get_alg() == "kmcores")
-            {
-                show(to_string(i) + ": alg - " + searches[i].get_alg() + "; k = " + to_string(searches[i].get_k()) + "; p = " + to_string(searches[i].get_p()) + "; clusters: "
-                    + to_string(searches[i].get_number_clusters_in_find_cluster()));
-            }
-            if (searches[i].get_alg() == "ha")
-            {
-                show(to_string(i) + ": alg - " + searches[i].get_alg() + "; k = " + to_string(searches[i].get_k()) + "; t = " + to_string(searches[i].get_t()) + "; clusters: "
-                    + to_string(searches[i].get_number_clusters_in_find_cluster()));
-            }
-        }
-    }
-    }
-
-    else if (main == "STREE") {
-        // searching minimal spanning tree
-      //  show("Clustering...");
-      int err = cc->tree();
-      if (err == 0) {
-          show("Spanning tree completed");
-      }
-      else if (err == -1) {
-          show("Field doesn't exist. Type GC to create the clouds");
-      }
-      else
-      {
-          show("Field is not in readonly state.");
-      }
-    }
-    else if (main == "KMEANS") {
-        int k;
-        ss >> k;
-      //  show("Clustering...");
-       int err =  cc->k_m(k);
-       if (err == 0) {
-           show("Field is clustered");
-       }
-       else if (err == -1) {
-           show("Field doesn't exist. Type GC to create the clouds");
-       }
-       else
-       {
-           show("Field is not in readonly state.");
-       }
-    }
-    else if (main == "KMCORES") {
-        // K-means with cores
-        int clusters_number = 0;
-        int cores_number = 0;
-        ss >> clusters_number >> cores_number;
-      //  show("Clustering...");
-       int err =  cc->kmcore(clusters_number, cores_number);
-       if (err == 0) {
-           show("Field is clustered");
-       }
-       else if (err == -1) {
-           show("Field doesn't exist. Type GC to create the clouds");
-       }
-       else
-       {
-           show("Field is not in readonly state.");
-       }
-    }
-    else if (main == "EM") {
-        int k;
-        ss >> k;
-     //   show("Clustering...");
-       int err =  cc->em_(k);
-       if (err == 0) {
-           show("Field is clustered");
-       }
-       else if (err == -1) {
-           show("Field doesn't exist. Type GC to create the clouds");
-       }
-       else
-       {
-           show("Field is not in readonly state.");
-       }
-
-    }
-    else if (main == "HA") {
-    int k;
-    int t;
-    ss >> k >> t;
-     //   show("Clustering...");
-      int err =   cc->hierarchy(k, t);
-      if (err == 0) {
-          show("Field is clustered");
-      }
-      else if (err == -1) {
-          show("Field doesn't exist. Type GC to create the clouds");
-      }
-      else
-      {
-          show("Field is not in readonly state.");
-      }
-    }
-    else if (main == "FOREL") {
-    double R;
-    ss >> R;
-      //  show("Clustering...");
-      int err =   cc->forel(R);
-      if (err == 0) {
-          show("Field is clustered");
-      }
-      else if (err == -1) {
-          show("Field doesn't exist. Type GC to create the clouds");
-      }
-      else
-      {
-          show("Field is not in readonly state.");
-      }
-    }
-    else if (main == "DELAUNAY") {
-        
-   int err =  cc->tri_delaunay();
-      if (err == 0) {
-       show("Triangulation completed");
-      }
-      else if (err == -1)
-      {
-         show("Not enough points");
-      }
-      else
-      {
-          show("Field is not in readonly state.");
-      }
-
-
-    }
-    else if (main == "INTER") {
-    double x, y, f = 0;
-    ss >> x >> y;
-    Point p(x, y);
-   // show("Interpolation...");
-   int err =  cc->function_interpolation(p, f);
-   if(err == 0)
-   {
-       show("Interpolation completed " + to_string(f));
-   }
-
-   else if(err == -2)
-   {
-       show("Error. Points is too far away from the clusters.");
-   }
-   else if(err == -3)
-   {
-       show("big err");
-   }
-   else
-   {
-       show("Field is not in readonly state.");
-   }
-
-    }
-    else if (main == "#") {
-        // doing nothing, that's comment
-    }
-    else {
-        // something went wrong
-        show("Unknown command. Check your input and try again.");
-        show("Type HELP to see the list of supported commands");
+        } else if (command == "KMEANS" || command == "EM") {
+            int k;
+            parameters(args, k);
+            check(command == "EM" ? cc->em_(k) : cc->k_m(k));
+            show("Field is clustered");
+        } else if (command == "KMCORES" || command == "HA") {
+            int k, option;
+            parameters(args, k, option);
+            check(command == "KMCORES" ? cc->kmcore(k, option) : cc->hierarchy(k, option));
+            show("Field is clustered");
+        } else throw invalid_argument("Unknown command. See HELP");
+    } catch (const exception& error) {
+        show(string("Error: ") + error.what());
     }
     return 0;
 }

@@ -25,12 +25,11 @@ public:
     friend Point operator-(const Point& v, const Point& u);
     friend Point operator*(double lambda, const Point& v);
     friend Point operator*(const Point& v, double lambda);
-    double length();
-    double GetX();
-    double GetY();
-    double get_function_value();
-    int get_Point_id();
+    double length() const;
+    double GetX() const;
+    double GetY() const;
+    double get_function_value() const;
+    int get_Point_id() const;
     void assign_Point_id(int id);
     void print_Point(ofstream& file);
 };
-

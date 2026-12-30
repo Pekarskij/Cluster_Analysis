@@ -1,9 +1,6 @@
 #include "Point.h"
 
-Point::Point()
-{
-    X = Y = function_value = Point_id = 0;
-}
+Point::Point() : Point(0, 0) {}
 
 Point::Point(double x, double y)
 {
@@ -50,15 +47,15 @@ const Point& Point::operator=(const Point& v)
     return *this;
 }
 
-double Point::length() { return sqrt(X * X + Y * Y); }
+double Point::length() const { return hypot(X, Y); }
 
-double Point::GetX() { return X; }
+double Point::GetX() const { return X; }
 
-double Point::GetY() { return Y; }
+double Point::GetY() const { return Y; }
 
-double Point::get_function_value() { return function_value; }
+double Point::get_function_value() const { return function_value; }
 
-int Point::get_Point_id() { return Point_id; }
+int Point::get_Point_id() const { return Point_id; }
 
 void Point::assign_Point_id(int id) { Point_id = id; }
 

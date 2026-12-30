@@ -1,4 +1,5 @@
 #include "FOREL.h"
+#include "AnalysisTrace.h"
 
 FOREL::FOREL() { R = 0; }
 
@@ -14,96 +15,46 @@ double FOREL::get_R() { return R; }
 
 Find_cluster FOREL::find_clusters(Field *field)
 {
+    if (!field || !field->get_number_points_in_field() || !isfinite(R) || R < 0)
+        throw invalid_argument("FOREL requires points and a non-negative radius");
     vector<Point> points = field->get_points_from_field();
-    Point cent;
-    int i, j, n = field->get_number_points_in_field(), c=1, s = 0, t, N;
-    double sum_x, sum_y;
-    vector <int> ind(n, 0);
-    vector <Cluster> C;
-    Find_cluster fc;
-
-    for (i = 0; i < n; i++) { ind.push_back(0); }//ind[i]=2 - i-aya tochka uzhe v klastere, ind[i]=1 - i-aya tochka v R-okrestnosti, ind[i]=0 - i-aya tochka ni v klastere, ni v R-okrestnosti
-
-        while (c != 0)
-        {
-            Cluster cl;
-            for (j = 0; j < n; j++) cl.add_point_indicator(0);
-            C.push_back(cl);
-            c = 0;
-            for (i = 0; i < n; i++)
-            {
-                if (ind[i] == 0)
-                {
-                    cent = points[i];//pervichnyj centr
-                    i = n;
+    const int n = static_cast<int>(points.size());
+    vector<bool> assigned(n, false);
+    Find_cluster result;
+    vector<Cluster> completed;
+    for (int seed = 0; seed < n; ++seed) {
+        if (assigned[seed]) continue;
+        Point center = points[seed];
+        vector<int> members;
+        for (int step = 0; ; ++step) {
+            if (step == 500) throw runtime_error("FOREL did not converge");
+            members.clear();
+            Point sum;
+            for (int i = 0; i < n; ++i) {
+                if (!assigned[i] && (points[i] - center).length() <= R) {
+                    sum = sum + points[i];
+                    members.push_back(i);
                 }
             }
-            for (i = 0; i < n; i++)
-            {
-                if (((points[i] - cent).length()) <= R && (ind[i] != 2)) ind[i] = 1;//i-aya tochka v R-okrestnosti
-            }
-            t = 1;
-
-            while (t != 0)//povtoryaem poka centr ne stanet nepodvizhnym
-            {
-                t = 0;
-                sum_x = 0;
-                sum_y = 0;
-                N = 0;
-                for (i = 0; i < n; i++)//schitaem centr tyazhesti
-                {
-                    if (ind[i] == 1)
-                    {
-                        sum_x = sum_x + points[i].GetX();
-                        sum_y = sum_y + points[i].GetY();
-                        N++;
-                    }
-                }
-                sum_x = sum_x / N;
-                sum_y = sum_y / N;
-                double d_x = cent.GetX() - sum_x;
-                double d_y = cent.GetY() - sum_y;
-                if(d_x <0)
-                {
-                    d_x = - d_x;
-                }
-                if(d_y < 0)
-                {
-                    d_y = - d_y;
-                }
-                if ((d_x > 0.01) || (d_y > 0.01))
-                {
-                    cent = Point(sum_x, sum_y);//novyj centr
-                    t++;
-                    for (i = 0; i < n; i++)
-                    {
-                        if (ind[i] != 2) ind[i]=0;
-                    }
-                    for (i = 0; i < n; i++)
-                    {
-                        if ((points[i] - cent).length() <= R && ind[i] != 2) ind[i] = 1;
-                    }
-                }
-            }
-
-            for (i = 0; i < n; i++)//tochki v R-okrestnosti obrazuyut klaster
-            {
-                if (ind[i] != 2) ind[i] = 0;
-                if ((points[i] - cent).length() <= R && ind[i] != 2)
-                {
-                    ind[i] = 2;
-                    C[s].assign_point_indicator(i, 1);
-                }
-                
-            }
-            C[s].assign_cluster_center(cent);
-            s++;
-            for (i = 0; i < n; i++)
-            {
-                if (ind[i] == 0) c++;//esli ostalis' eshchyo tochki, to povtoryaem cikl
-            }
+            if (members.empty()) throw runtime_error("Empty FOREL neighborhood");
+            Point next = (1.0 / members.size()) * sum;
+            double shift = (center - next).length();
+            center = next;
+            if (shift <= 0.01) break;
         }
-        int q = C.size();
-        for (i = 0; i < q; i++) fc.add_cluster(C[i]);
-        return fc;
+        Cluster group;
+        for (int i = 0; i < n; ++i) group.add_point_indicator(0);
+        for (int i : members) {
+            assigned[i] = true;
+            group.assign_point_indicator(i, 1);
+        }
+        group.assign_cluster_center(center);
+        result.add_cluster(group);
+        if (analysis_trace::clusters) {
+            completed.push_back(group);
+            analysis_trace::clusters(completed);
+        }
+        if (!assigned[seed]) --seed; // The moving neighborhood can leave its seed behind.
+    }
+    return result;
 }

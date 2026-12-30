@@ -1,4 +1,5 @@
 #include "Wave_algorithm.h"
+#include "AnalysisTrace.h"
 
 Wave_algorithm::Wave_algorithm() { delta = 0; }
 
@@ -59,6 +60,7 @@ Find_cluster Wave_algorithm::find_clusters(Field *field)
                     }
                 }
                 for (j = 0; j < n; j++) point_indicators[j][0] = point_indicators[j][1];
+                if (analysis_trace::clusters) analysis_trace::clusters(C);
                 t++;
             }
             s++;

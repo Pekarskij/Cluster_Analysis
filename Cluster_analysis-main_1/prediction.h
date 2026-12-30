@@ -1,18 +1,19 @@
 #pragma once
-#include "Find_cluster.h"
 #include "Field.h"
-class prediction
-{
-private:
-	double R;//oshibka
-	double f;
+#include <optional>
+
+class prediction {
+    std::optional<double> R;
+    double f = 0;
 public:
-	prediction();
-	~prediction() = default;
-	int interpolation(Point p, Field *field);
-	void find_R(Field *field);
-	double get_R();
-	double get_f();
-	double Gauss(double x);
-	//void delaunay_fprintf(vector <Point> points, int k, vector<vector<bool>> ed);
+    struct Details {
+        vector<vector<Point>> groups;
+        vector<Point> neighbors;
+    };
+    int interpolation(Point p, Field* field, Details* details = nullptr);
+    void find_R(Field* field);
+    bool has_R() const { return R.has_value(); }
+    double get_R() const { return R.value(); }
+    double get_f() const { return f; }
+    double Gauss(double x) { return exp(-(x * x) / 2); }
 };

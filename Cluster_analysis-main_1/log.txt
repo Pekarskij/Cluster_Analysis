@@ -2,8 +2,7 @@
 < Cloud created
 > matrix
 < Field is readonly now. You can analyze it.
-< Type HELP to see what you can do
 > inter 0 0
-< Interpolation completed 4.995887
+< Interpolation completed 5.000094, R^2 = 0.958763
 > EXIT
 < Finishing...
