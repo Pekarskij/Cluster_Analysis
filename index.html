@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кластерный анализ</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --ink:#191c30; --muted:#697186; --border:#dfe3ec; --line:#e8eaf2;
+  --accent:#6948ed; --track:#e7e8f1; --hover:#f1efff; --pad:23px; --gap:20px;
+  font:15px/1.45 "Segoe UI",system-ui,sans-serif; color:var(--ink);
+  background:#f6f7fb; font-variant-numeric:tabular-nums; color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,h3,p,dl,dd{margin:0}
+button,select,input{font:inherit;color:inherit;accent-color:var(--accent)}
+button,select{cursor:pointer;transition:background .15s,border-color .15s}
+button{border:0;background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;font-size:14px;font-weight:550;padding:0 15px;height:42px;border-radius:10px}
+button:disabled,select:disabled{opacity:.38;cursor:default}
+button:hover:enabled{background:#f1f3f9}
+button:active:enabled{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #bdb1ff;outline-offset:2px}
+.primary{color:#fff;background:var(--accent);box-shadow:0 2px 3px #442dc11a}
+.primary:hover:enabled{background:#5938d4}
+.outline,select{background:white;border:1px solid #dce0ea;box-shadow:0 1px 2px #20286205}
+.icon{padding:0;width:33px;height:33px;border-radius:8px;color:#565e73}
+.icon:hover:enabled{color:var(--accent);background:var(--hover)}
+i{display:inline-flex;align-items:center;justify-content:center;flex:none;font-style:normal}
+i svg{width:19px;height:19px}
+i[data-icon=down] svg{width:15px;height:15px}
+.wrap{width:min(1400px,92%);margin:auto}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar,.intro,.row,.cardHead,.toolbar,.player,h2,.controlName,.switch,.entry,.queryRow{display:flex;align-items:center}
+.intro,.cardHead,.toolbar,.controlName,.switch,.entry{justify-content:space-between}
+.bar{height:68px;justify-content:flex-end}
+.row{gap:12px}
+.plain{padding:0 8px;color:#474e63}
+.divider{height:21px;width:1px;background:var(--border);margin:0 5px}
+.bar button{height:37px}
+.menuBox,.selectBox{position:relative}
+.menu{position:absolute;background:white;top:calc(100% + 6px);right:0;z-index:5;padding:6px;border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 24px #14173b18}
+.menu button{width:100%;justify-content:start;padding:0 12px}
+.intro{gap:14px;margin:27px 0 23px}
+h1{font-size:clamp(28px,2.4vw,36px);line-height:1.2;font-weight:690;letter-spacing:-1.05px}
+h2{gap:10px;font-size:18px;font-weight:650;line-height:1.3;letter-spacing:-.35px}
+h2 i{color:var(--accent)}
+h2 svg{width:21px;height:21px}
+select{appearance:none;height:42px;border-radius:10px;font-size:14px;font-weight:550;padding:0 34px 0 13px;width:100%}
+select:hover,.outline:hover:enabled{border-color:#b9bfd2}
+.selectBox i{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;color:#555c71}
+.selectBox i:first-child{left:13px}
+.selectBox i:last-child{right:12px}
+.data select{padding-left:41px;width:203px}
+.data .primary{padding:0 18px}
+.layout{display:grid;grid-template-columns:clamp(280px,23vw,324px) minmax(0,1fr);gap:var(--gap);margin-bottom:36px}
+.card{min-width:0;background:white;border-radius:18px;border:1px solid var(--border);box-shadow:0 2px 4px #20254403,0 4px 14px #2c345103}
+.settings,.results{padding:var(--pad)}
+.settings{display:flex;flex-direction:column;padding-top:calc(var(--pad) - 4px)}
+.settings .cardHead{margin:0 -6px 19px 0}
+.controlName,.switch{font-weight:500;line-height:1.3;font-size:14px}
+.method{margin:8px 0 9px}
+.method select{font-size:15px;font-weight:600}
+.muted{color:var(--muted);font-size:13px;line-height:1.48}
+#inputs{display:flex;flex-direction:column;gap:16px;margin:20px 0 22px}
+.controlName output{font-size:13px;font-weight:650;background:#f1efff;color:#5e3ddb;border-radius:7px;min-width:36px;text-align:center;padding:4px 9px}
+input[type=range]{appearance:none;display:block;margin:0;height:20px;cursor:pointer;background:transparent;width:100%;--fill:0%;--rail:linear-gradient(to right,var(--accent) var(--fill),var(--track) var(--fill))}
+#inputs input[type=range]{margin-top:5px}
+input[type=range]::-webkit-slider-runnable-track{height:5px;background:var(--rail);border-radius:9px}
+input[type=range]::-moz-range-track{height:5px;background:var(--rail);border-radius:9px}
+input[type=range]::-webkit-slider-thumb{appearance:none;background:#fff;border:4px solid var(--accent);border-radius:100%;box-shadow:0 1px 3px #24233e2b;width:16px;height:16px;margin-top:-5.5px}
+input[type=range]::-moz-range-thumb{background:#fff;border:4px solid var(--accent);border-radius:100%;box-shadow:0 1px 3px #24233e2b;width:8px;height:8px}
+input[type=range]:disabled{opacity:.5;cursor:default}
+#toggles{margin-top:auto;border-top:1px solid var(--line);display:grid;gap:16px;padding-top:20px}
+#toggles:empty{display:none}
+.switch{cursor:pointer}
+.switch input{appearance:none;margin:0;border:none;border-radius:20px;background:#ccd1df;width:36px;height:21px;padding:3px;cursor:pointer;transition:.18s}
+.switch input:checked{background:var(--accent)}
+.switch input:before{display:block;content:"";width:15px;height:15px;background:white;border-radius:50%;box-shadow:0 1px 3px #16213438;transition:.18s}
+.switch input:checked:before{transform:translateX(15px)}
+.queryRow{gap:10px}
+.queryRow label{display:flex;align-items:center;gap:5px;font-size:14px}
+input[type=number]{border:1px solid var(--border);padding:7px 5px;width:100%;min-width:0;border-radius:7px;background:white;font-size:14px}
+#inputs select{height:36px;margin-top:6px}
+.field{display:flex;flex-direction:column;overflow:hidden}
+.toolbar{padding:14px 17px 12px var(--pad);gap:10px;flex-wrap:wrap}
+#legend{display:flex;align-items:center;gap:5px clamp(12px,1.4vw,24px);flex-wrap:wrap;font-size:13px;color:#51596c}
+#legend button{padding:0;height:28px;gap:7px;font-size:13px;font-weight:500}
+#legend button:hover{background:white;color:var(--accent)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--dot)}
+.diamond{width:10px;height:10px;border:2px solid #33364a;display:inline-block;transform:rotate(45deg);border-radius:2px;margin:0 2px}
+.tools,.stepButtons{gap:2px}
+.tools{margin-left:auto}
+.tools .divider{height:18px}
+.stage,.chart,.matrixBox{position:relative;min-width:0}
+.stage{margin:0 17px 9px 13px;flex:1;min-height:clamp(340px,42vh,470px)}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+#plot{touch-action:none;cursor:grab}
+#note{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);background:#ffffffef;border:1px solid var(--border);border-radius:8px;padding:6px 13px;font-size:13px;white-space:nowrap;pointer-events:none}
+.player{border-top:1px solid var(--line);padding:16px var(--pad);gap:16px}
+.player .primary{height:39px;min-width:125px}
+.player .primary svg{width:16px;height:16px}
+#counter{font-size:13px;font-weight:550;white-space:nowrap}
+#step{flex:1;min-width:25px}
+.speed select,.bins select{height:32px;font-size:13px;padding:0 27px 0 10px;border-radius:8px}
+.speed i:last-child,.bins i:last-child{right:8px}
+.speed select{width:71px}
+.bins select{font-size:12px;font-weight:500;color:#575e73}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.results h2{margin:3px 0 13px}
+.entry{font-size:14px;padding:9px 0;gap:8px;color:#60677b}
+.entry+.entry{border-top:1px solid #eff0f6}
+dd{font-size:16px;color:var(--ink);font-weight:620}
+dt{display:flex;align-items:center;gap:5px}
+dt button{height:18px;width:18px;padding:0;color:#878ea2}
+dt svg{max-width:15px}
+#warning{margin-top:8px;color:#9b5316}
+.hist{padding:17px 19px 16px}
+.hist h2{font-size:17px}
+.chart{margin-top:14px;height:162px}
+.chart canvas{cursor:crosshair}
+#edgePanel{grid-column:1/-1}
+#threshold{color:#6b51cb;font-size:14px}
+.field.expanded{position:fixed;inset:12px;z-index:8;box-shadow:0 0 0 30px #22243f66}
+body:has(.expanded),body:has(dialog[open]){overflow:hidden}
+.expanded .stage{min-height:0}
+#tip{position:fixed;z-index:20;pointer-events:none;background:#202238f5;color:white;box-shadow:0 4px 14px #12172d1a;white-space:pre-line;font-size:13px;line-height:1.55;border-radius:9px;padding:9px 13px;max-width:260px}
+dialog{border:none;border-radius:18px;padding:25px;color:var(--ink);width:min(92vw,580px);box-shadow:0 12px 50px #16182826}
+dialog::backdrop{background:#1b21465c}
+dialog h2{font-size:21px}
+h3{font-size:16px;margin-top:18px}
+dialog p{margin:9px 0;color:#555d72;font-size:14px}
+#editor{width:min(94vw,670px)}
+#cloudRows{overflow:auto}
+.cloud{display:grid;grid-template-columns:repeat(6,minmax(70px,1fr)) 34px;gap:7px;align-items:end;margin:10px 0}
+.cloud label{font-size:12px}
+.actions{margin-top:18px}
+.matrixBox{width:min(100%,55vh);aspect-ratio:1;margin:16px auto;cursor:crosshair}
+#pair{text-align:center}
+@media(min-width:1500px){:root{--pad:26px;--gap:23px}#inputs{gap:21px}.stage{min-height:410px}}
+@media(max-width:1160px){
+  :root{--gap:15px;--pad:19px}.wrap{width:95%}.tools{gap:0}.tools .divider{margin:0 2px}.toolbar{padding-right:11px}
+  .player{gap:10px}.hist{padding:15px}.hist h2{font-size:16px}.charts{gap:14px}
+}
+@media(max-width:1030px){
+  .layout{grid-template-columns:260px minmax(0,1fr)}.hist .cardHead{gap:8px;flex-wrap:wrap}
+  #legend,.tools{margin:0}.tools{margin-left:auto}.toolbar{gap:2px}
+  .hist h2{font-size:15px}.bins select{font-size:11px}.data select{width:186px}
+  .settings{padding:16px}.settings .cardHead{margin-bottom:15px}
+}
+@media(max-width:880px){
+  .wrap{width:93%}.bar{height:60px}.intro{margin:20px 0;flex-wrap:wrap}.layout{grid-template-columns:minmax(0,1fr)}
+  .settings{display:grid;grid-template-columns:1fr 1.4fr;grid-template-rows:auto auto auto 1fr;column-gap:20px;padding:18px}
+  .settings .cardHead{grid-column:1/-1;margin-bottom:12px}
+  .settings>label,.method,#description{grid-column:1}.method{align-self:start}
+  #inputs{grid-column:2;grid-row:2/5;margin:0;gap:8px}
+  #toggles{grid-column:1/-1;grid-template-columns:1fr 1fr;margin-top:14px;padding-top:14px;gap:24px}
+  .stage{min-height:360px}.results{grid-row:4}.hist h2{font-size:16px}
+  #metrics{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+}
+@media(max-width:640px){
+  :root{--pad:15px;--gap:12px}
+  h1{font-size:27px}.intro{gap:14px;margin:18px 0 14px}.bar .divider,.plain span{display:none}
+  .bar .row{gap:3px}.bar button{font-size:13px;padding:0 9px;gap:6px}.data{width:100%;gap:8px}
+  .data .selectBox,.data .primary{flex:1;min-width:0}.data select{width:100%;padding:0 23px 0 32px}
+  .data .primary{padding:0 8px;gap:5px}.data i:first-child{left:9px}.data i:last-child{right:6px}
+  .data select,.data button{font-size:13px;height:39px}
+  .settings{display:flex;align-items:stretch;padding:13px 15px 15px}.settings .cardHead{margin-bottom:7px}
+  .method{width:100%;margin:5px 0}.method select{height:37px;font-size:14px}
+  #inputs{margin:12px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+  #inputs>:first-child:nth-last-child(odd),#inputs .queryRow{grid-column:1/-1}
+  #toggles{gap:12px;margin-top:10px;padding-top:12px}.switch,.controlName,.controlName output{font-size:12px}
+  .controlName output{padding:3px 6px;min-width:27px}.switch{gap:6px}.switch input{flex-shrink:0}
+  .muted{font-size:12px}.card{border-radius:14px}h2{font-size:16px}.toolbar{padding:10px 13px 6px}
+  #legend{gap:2px 11px}#legend button{font-size:12px;gap:4px}.dot{width:8px;height:8px}
+  .stage{min-height:290px;margin:0 7px 3px 4px}.expanded .stage{min-height:0}
+  .player{padding:10px 12px;gap:6px;display:grid;grid-template-columns:auto auto 1fr auto}
+  #step{grid-column:1/-1;grid-row:1}.player .primary{font-size:13px;min-width:0;padding:0 10px;height:34px}
+  .stepButtons .icon{width:26px}.speed select{font-size:12px;width:62px;padding:0 16px 0 6px}
+  #counter{text-align:center;font-size:12px}.charts{grid-template-columns:1fr}.results{grid-row:3}
+  #metrics{display:block}.entry{padding:6px 0}.results h2{margin-bottom:7px}.hist h2{font-size:16px}
+  #note{font-size:12px;white-space:normal;width:max-content;max-width:86%}
+  dialog{padding:18px}
+}
+@media(min-width:881px) and (max-height:820px) {
+  :root{--pad:18px;--gap:16px}
+  .bar{height:59px}.intro{margin:18px 0}
+  .settings .cardHead{margin-bottom:12px}
+  #inputs{margin:15px 0;gap:12px}
+  #toggles{padding-top:15px;gap:12px}
+  .toolbar{padding-top:10px;padding-bottom:8px}
+  .stage{min-height:clamp(308px,44vh,360px)}
+  .player{padding-block:12px}
+  .hist{padding-top:14px}.chart{margin-top:9px}
+}
+@media(max-width:640px) {
+  .cloud{grid-template-columns:repeat(3,minmax(0,1fr)) 33px;border-bottom:1px solid var(--border);padding-bottom:10px}
+  .cloud button{grid-area:1/4/3/5;align-self:center}
+  .cloud label:nth-child(4){grid-column:1}
+  .actions button{padding-inline:10px}
+}
+@media(max-width:385px) {
+  .player .primary{font-size:0;gap:0;min-width:36px;width:36px;padding:0}
+  .player{grid-template-columns:36px auto 1fr auto}
+  .bar .outline{padding-inline:5px}
+  .data select,.data button{font-size:12px}
+  .bar .plain{padding:0 5px}
+  .bar .outline i[data-icon=down]{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="row">
+      <button class="plain" id="toCharts" aria-label="К гистограммам" title="К гистограммам"><i data-icon="bars"></i><span>Гистограммы</span></button>
+      <button class="plain" id="help" aria-label="Как пользоваться"><i data-icon="book"></i><span>Как пользоваться</span></button>
+      <span class="divider"></span>
+      <div class="menuBox">
+        <button id="export" class="outline" aria-expanded="false"><i data-icon="download"></i>Экспорт<i data-icon="down"></i></button>
+        <div class="menu" id="exportMenu" hidden>
+          <button id="png"><i data-icon="picture"></i>График PNG</button>
+          <button id="csv"><i data-icon="file"></i>Точки и метки CSV</button>
+          <button id="freq"><i data-icon="bars"></i>Гистограммы CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Кластерный анализ</h1>
+    <div class="row data">
+      <div class="selectBox">
+        <i data-icon="database"></i>
+        <select id="data" aria-label="Набор данных">
+          <option value="clouds">Три облака</option>
+          <option value="four">Четыре облака</option>
+          <option value="noise">Облака с шумом</option>
+          <option value="moons">Две луны</option>
+          <option value="rings">Кольца</option>
+          <option value="spiral">Спирали</option>
+          <option value="custom" hidden>Свои облака</option>
+          <option value="edit">Настроить облака…</option>
+        </select>
+        <i data-icon="down"></i>
+      </div>
+      <button id="shuffle" class="primary"><i data-icon="shuffle"></i>Новая выборка</button>
+    </div>
+  </div>
+  <div class="layout">
+    <section class="card settings">
+      <div class="cardHead">
+        <h2><i data-icon="sliders"></i>Параметры</h2>
+        <button class="icon" id="reset" title="Сбросить все настройки" aria-label="Сбросить все настройки"><i data-icon="reset"></i></button>
+      </div>
+      <label class="controlName" for="method">Метод кластеризации</label>
+      <div class="selectBox method">
+        <select id="method">
+          <optgroup label="Кластеризация">
+            <option value="KMEANS">K-means</option>
+            <option value="KMCORES">K-means с ядрами</option>
+            <option value="EM">EM-алгоритм</option>
+            <option value="DBSCAN">DBSCAN</option>
+            <option value="FOREL">FOREL</option>
+            <option value="WAVE">Волновой алгоритм</option>
+            <option value="HA">Иерархический метод</option>
+          </optgroup>
+          <optgroup label="Графы и интерполяция">
+            <option value="STREE">Остовное дерево</option>
+            <option value="BINARY">Бинарный граф</option>
+            <option value="DELAUNAY">Триангуляция Делоне</option>
+            <option value="INTER">Интерполяция</option>
+          </optgroup>
+        </select><i data-icon="down"></i>
+      </div>
+      <p class="muted" id="description"></p>
+      <div id="inputs"></div>
+      <div id="toggles"></div>
+    </section>
+    <section class="card field" id="field" aria-label="Визуализация метода">
+      <div class="toolbar">
+        <div id="legend"></div>
+        <div class="tools row">
+          <button class="icon" id="matrix" title="Матрица расстояний" aria-label="Матрица расстояний"><i data-icon="matrix"></i></button>
+          <span class="divider"></span>
+          <button class="icon" id="minus" title="Уменьшить" aria-label="Уменьшить"><i data-icon="minus"></i></button>
+          <button class="icon" id="plus" title="Увеличить" aria-label="Увеличить"><i data-icon="plus"></i></button>
+          <button class="icon" id="fit" title="Исходный масштаб" aria-label="Исходный масштаб"><i data-icon="fit"></i></button>
+          <span class="divider"></span>
+          <button class="icon" id="expand" title="Развернуть" aria-label="Развернуть"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <div class="stage">
+        <canvas id="plot" aria-label="Распределение точек по координатам X и Y"></canvas>
+        <div id="note" hidden></div>
+      </div>
+      <div class="player">
+        <button class="primary" id="play"><i data-icon="play"></i>Запустить</button>
+        <div class="row stepButtons">
+          <button class="icon" id="prev" title="Предыдущий шаг" aria-label="Предыдущий шаг"><i data-icon="prev"></i></button>
+          <button class="icon" id="next" title="Следующий шаг" aria-label="Следующий шаг"><i data-icon="next"></i></button>
+        </div>
+        <input type="range" min="0" max="1" value="1" id="step" aria-label="Шаг алгоритма">
+        <span id="counter"></span>
+        <div class="selectBox speed">
+          <select id="speed" aria-label="Скорость воспроизведения">
+            <option value="0.5">0,5×</option><option value="1" selected>1×</option>
+            <option value="2">2×</option><option value="4">4×</option>
+          </select><i data-icon="down"></i>
+        </div>
+      </div>
+    </section>
+    <section class="card results">
+      <h2><i data-icon="stats"></i>Результаты</h2>
+      <dl id="metrics"></dl>
+      <p class="muted" id="warning" hidden></p>
+    </section>
+    <div class="charts">
+      <section class="card hist" id="edgePanel" hidden>
+        <div class="cardHead"><h2>Длины рёбер</h2><span id="threshold"></span></div>
+        <div class="chart"><canvas id="edges" aria-label="Гистограмма длин рёбер остовного дерева"></canvas></div>
+      </section>
+      <section class="card hist">
+        <div class="cardHead">
+          <h2>Гистограмма X</h2>
+          <div class="selectBox bins"><select id="binsX" aria-label="Число интервалов по X"></select><i data-icon="down"></i></div>
+        </div>
+        <div class="chart"><canvas id="xHist" aria-label="Гистограмма координат X"></canvas></div>
+      </section>
+      <section class="card hist">
+        <div class="cardHead">
+          <h2>Гистограмма Y</h2>
+          <div class="selectBox bins"><select id="binsY" aria-label="Число интервалов по Y"></select><i data-icon="down"></i></div>
+        </div>
+        <div class="chart"><canvas id="yHist" aria-label="Гистограмма координат Y"></canvas></div>
+      </section>
+    </div>
+  </div>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="manual">
+  <div class="cardHead"><h2>Как пользоваться</h2><button class="icon close" aria-label="Закрыть"><i data-icon="close"></i></button></div>
+  <h3>1. Выберите данные</h3>
+  <p>Меняйте число точек и разброс ползунками. «Новая выборка» создаёт другие точки с теми же настройками. В меню наборов есть редактор облаков. Перетаскивайте отдельные точки мышью. При изменении размера или разброса выборка строится заново.</p>
+  <h3>2. Сравните методы</h3>
+  <p>При смене метода точки сохраняются. Сразу показан итог. Нажмите «Запустить» или передвигайте ползунок шагов. Для длинных последовательностей воспроизведение пропускает часть кадров. Стрелки показывают каждый шаг.</p>
+  <p>Цвет обозначает группу. Ромбы показывают центры. Наведите указатель на точку, чтобы узнать координаты. Кнопка с сеткой открывает матрицу попарных расстояний. В бинарном графе она показывает связи.</p>
+  <h3>3. Прочитайте результаты</h3>
+  <p>Силуэт близок к 1, если точки ближе к своей группе, чем к соседним. Значение около 0 указывает на границу между группами. Шум исключён из расчёта. Прочерк означает, что показатель не определён.</p>
+  <p>Высота столбца равна числу точек в интервале. Наведите указатель на столбец для подсветки и нажмите, чтобы закрепить выделение. Повторный щелчок его снимает.</p>
+  <p>Кнопки − и + меняют масштаб. Для перемещения перетаскивайте фон. В режиме интерполяции при этом удерживайте Shift. Кнопка со стрелкой в панели параметров восстанавливает исходный пример.</p>
+</dialog>
+<dialog id="editor">
+  <div class="cardHead"><h2>Настройка облаков</h2><button class="icon close" aria-label="Закрыть"><i data-icon="close"></i></button></div>
+  <p>Задайте центр, стандартные отклонения, поворот в градусах и масштаб. Точки распределятся между облаками поровну с учётом округления. Общий разброс умножает σ всех облаков.</p>
+  <form id="cloudForm">
+    <div id="cloudRows"></div>
+    <div class="cardHead actions"><button class="outline" type="button" id="addCloud"><i data-icon="plus"></i>Облако</button>
+    <button class="primary" type="submit">Применить</button></div>
+  </form>
+</dialog>
+<dialog id="matrixDlg">
+  <div class="cardHead"><h2 id="matrixTitle"></h2><button class="icon close" aria-label="Закрыть"><i data-icon="close"></i></button></div>
+  <p id="matrixHint"></p>
+  <div class="matrixBox"><canvas id="heat" aria-label="Матрица для всех пар точек"></canvas></div>
+  <p id="pair">Наведите указатель на ячейку.</p>
+</dialog>
+<script id="engine">
+'use strict';
+// Методы из Cluster_analysis-main_1. Индексы точек сохраняются во всех кадрах.
+const indices = n => Array.from({length:n}, (_,i) => i);
+const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
+const distance2 = (p,q) => (p.x-q.x)**2 + (p.y-q.y)**2;
+const distance = (p,q) => Math.sqrt(distance2(p,q));
+function mean(points) {
+  let x=0, y=0;
+  for (const p of points) { x+=p.x; y+=p.y; }
+  return {x:x/points.length, y:y/points.length};
+}
+function partition(points,labels,k) {
+  const groups = indices(k).map(()=>[]);
+  labels.forEach((g,i)=>{ if (g>=0) groups[g].push(points[i]); });
+  return groups;
+}
+function matrix(points) {
+  const d=points.map(()=>new Float64Array(points.length));
+  points.forEach((p,i)=>{
+    for (let j=0;j<i;j++) d[i][j]=d[j][i]=distance(p,points[j]);
+  });
+  return d;
+}
+function histogram(values,bins) {
+  const low=Math.min(...values), high=Math.max(...values);
+  const counts=Array(bins).fill(0);
+  const ids=values.map(v=>high===low ? 0 : clamp(Math.floor((v-low)/(high-low)*bins),0,bins-1));
+  for (const i of ids) counts[i]++;
+  const bounds=indices(bins+1).map(i=>i===bins?high:low+i*((high-low)/bins));
+  return {counts,bounds,ids};
+}
+function silhouette(d,labels) {
+  const k=Math.max(...labels)+1, sizes=Array(k).fill(0);
+  for (const g of labels) if (g>=0) sizes[g]++;
+  const groups=sizes.filter(Boolean).length, total=sizes.reduce((a,b)=>a+b,0);
+  if (groups<2 || groups>=total) return null;
+  let sum=0;
+  const sums=new Float64Array(k);
+  for (let i=0;i<d.length;i++) {
+    const g=labels[i];
+    if (g<0 || sizes[g]===1) continue;
+    sums.fill(0);
+    for (let j=0;j<d.length;j++) if (labels[j]>=0) sums[labels[j]]+=d[i][j];
+    const a=sums[g]/(sizes[g]-1);
+    let b=Infinity;
+    for (let h=0;h<k;h++) if (h!==g && sizes[h]) b=Math.min(b,sums[h]/sizes[h]);
+    if (a+b>0) sum+=(b-a)/Math.max(a,b);
+  }
+  return sum/total;
+}
+
+// Lloyd.h. Первые k точек задают центры. При равных расстояниях оставляем прежнюю метку.
+function lloyd(points,k,cores=1,minimum=cores,trace=false) {
+  if (k<1 || minimum*k>points.length) throw Error('Для выбранных k и p не хватает точек.');
+  let centers=points.slice(0,k), labels=points.map((_,i)=>i<k?i:-2);
+  let best, bestLoss=Infinity, frame, frames=[];
+  const seen=new Set();
+  for (let step=0;step<500;step++) {
+    const counts=Array(k).fill(0);
+    let next=points.map((p,i)=>{
+      let group=Math.max(0,labels[i]), min=distance2(p,centers[group]);
+      for (let j=0;j<k;j++) {
+        const d=distance2(p,centers[j]);
+        if (d<min) { min=d; group=j; }
+      }
+      counts[group]++;
+      return group;
+    });
+    for (let j=0;j<k;j++) while (counts[j]<minimum) {
+      let cost=Infinity, choice=0;
+      points.forEach((p,i)=>{
+        if (counts[next[i]]<=minimum) return;
+        const change=distance2(p,centers[j])-distance2(p,centers[next[i]]);
+        if (change<cost) { cost=change; choice=i; }
+      });
+      counts[next[choice]]--; counts[j]++; next[choice]=j;
+    }
+    if (step && next.every((g,i)=>g===labels[i])) break;
+    if (minimum>1) {
+      const key=next.join(',');
+      if (seen.has(key)) {
+        frame=best;
+        if (trace && frames.at(-1)!==best) frames.push(best);
+        break;
+      }
+      seen.add(key);
+    }
+    labels=next;
+    const groups=partition(points,labels,k);
+    const inner=cores>1?groups.map(group=>lloyd(group,cores).centers):null;
+    const before=centers;
+    centers=(inner || groups).map(mean);
+    frame={labels,centers,cores:inner,before};
+    if (trace) frames.push(frame);
+    if (minimum>1) {
+      const loss=points.reduce((s,p,i)=>s+distance2(p,centers[labels[i]]),0);
+      if (loss<bestLoss) { bestLoss=loss; best=frame; }
+    }
+  }
+  return {...frame,frames};
+}
+
+// EM.cpp. Полная ковариационная матрица каждой двумерной гауссианы.
+function covariance(points,center,weight) {
+  let xx=0, xy=0, yy=0;
+  points.forEach((p,i)=>{
+    const x=p.x-center.x, y=p.y-center.y, w=weight(i);
+    xx+=w*x*x; xy+=w*x*y; yy+=w*y*y;
+  });
+  const scale=Math.max(1,xx,yy);
+  if (xx*yy-xy*xy<=1e-12*scale*scale) { xx+=1e-8*scale; yy+=1e-8*scale; }
+  return {xx,xy,yy,det:xx*yy-xy*xy};
+}
+function em(points,k) {
+  let {labels,centers}=lloyd(points,k);
+  const n=points.length, initial=covariance(points,mean(points),()=>1/n);
+  let cov=Array(k).fill(initial), weights=Array(k).fill(1/k);
+  const resp=points.map(()=>new Float64Array(k)), frames=[];
+  for (let step=0;step<500;step++) {
+    let change=0;
+    labels=points.map((p,i)=>{
+      const scores=centers.map((c,j)=>{
+        const {xx,xy,yy,det}=cov[j], x=p.x-c.x, y=p.y-c.y;
+        return Math.log(weights[j])-0.5*(Math.log(det)+(yy*x*x-2*xy*x*y+xx*y*y)/det);
+      });
+      const max=Math.max(...scores), exps=scores.map(s=>Math.exp(s-max));
+      const total=exps.reduce((a,b)=>a+b);
+      let label=labels[i];
+      for (let j=0;j<k;j++) {
+        const prob=exps[j]/total;
+        change=Math.max(change,Math.abs(resp[i][j]-prob));
+        resp[i][j]=prob;
+        if (scores[j]>scores[label]) label=j;
+      }
+      return label;
+    });
+    centers=[]; cov=[]; weights=[];
+    for (let j=0;j<k;j++) {
+      let x=0,y=0,mass=0;
+      points.forEach((p,i)=>{const w=resp[i][j]; x+=p.x*w; y+=p.y*w; mass+=w;});
+      if (mass<=1e-12) {
+        centers.push(points[j]); cov.push(initial); weights.push(1/n); change=1;
+      } else {
+        const c={x:x/mass,y:y/mass};
+        centers.push(c); weights.push(mass/n);
+        cov.push(covariance(points,c,i=>resp[i][j]/mass));
+      }
+    }
+    frames.push({labels,centers,cov,weights,confidence:labels.map((g,i)=>resp[i][g])});
+    if (change<0.001) return {frames};
+  }
+  return {frames,warning:'Достигнут предел 500 итераций. Показана последняя оценка.'};
+}
+
+// Wave_algorithm.cpp и DBSCAN.cpp. В DBSCAN порог включён, сама точка не считается.
+function wave(points,d,delta,minNeighbors=0) {
+  const db=minNeighbors>0, labels=points.map(()=>-2), frames=[], edges=[];
+  const adjacent=points.map(()=>[]);
+  for (let i=0;i<points.length;i++) for (let j=i+1;j<points.length;j++) {
+    if (db ? d[i][j]<=delta : d[i][j]<delta) {
+      adjacent[i].push(j); adjacent[j].push(i);
+    }
+  }
+  const core=adjacent.map(a=>a.length>=minNeighbors);
+  const centers=[];
+  for (let seed=0;seed<points.length;seed++) {
+    if (!core[seed] || labels[seed]!==-2) continue;
+    const group=centers.length, members=[points[seed]];
+    labels[seed]=group;
+    let front=[seed];
+    while (front.length) {
+      const next=[];
+      for (const i of front) for (const j of adjacent[i]) {
+        if (labels[j]!==-2) continue;
+        labels[j]=group; members.push(points[j]); edges.push([i,j]);
+        if (core[j]) next.push(j);
+      }
+      centers[group]=mean(members);
+      frames.push({labels:labels.slice(),centers:centers.slice(),front,extent:edges.length});
+      front=next;
+    }
+  }
+  const final={labels:labels.map(g=>g===-2?-1:g),centers,extent:edges.length};
+  frames[Math.max(0,frames.length-1)]=final;
+  return {frames,edges,core,adjacent};
+}
+
+function forel(points,radius) {
+  const frames=[], labels=points.map(()=>-2), centers=[];
+  while (labels.includes(-2)) {
+    const seed=labels.indexOf(-2);
+    let c=points[seed];
+    for (let step=0;step<500;step++) {
+      const next=labels.map((g,i)=>g===-2 && distance(c,points[i])<=radius?centers.length:g);
+      const members=points.filter((_,i)=>next[i]===centers.length);
+      const avg=mean(members);
+      frames.push({labels:next,centers:[...centers,avg],circle:c});
+      if (distance(c,avg)<=0.01 || step===499) {
+        centers.push(avg);
+        next.forEach((g,i)=>labels[i]=g);
+        break;
+      }
+      c=avg;
+    }
+  }
+  frames.at(-1).circle=null;
+  return {frames};
+}
+
+// ha.cpp. Средняя, одиночная и полная связь. Обновляем расстояния после слияния.
+function hierarchy(points,d,k,link) {
+  const n=points.length, sizes=Array(n).fill(1), ids=indices(n);
+  const dist=d.map(row=>Float64Array.from(row)), active=indices(n);
+  const nodes=points.slice(), edges=[], frames=[];
+  while (active.length>k) {
+    let best=Infinity, a, b;
+    for(let i=0;i<active.length;i++) {
+      const u=active[i], row=dist[u];
+      for(let j=i+1;j<active.length;j++) {
+        const v=active[j];
+        if(row[v]<best) { best=row[v]; a=u; b=v; }
+      }
+    }
+    const size=sizes[a]+sizes[b];
+    for (const v of active) if (v!==a && v!==b) {
+      const x=dist[a][v], y=dist[b][v];
+      dist[a][v]=dist[v][a]=link===1?(sizes[a]*x+sizes[b]*y)/size:link===2?Math.min(x,y):Math.max(x,y);
+    }
+    sizes[a]=size;
+    const parent=mean([nodes[a],nodes[b]]);
+    edges.push([nodes[a],parent],[nodes[b],parent]); nodes[a]=parent;
+    active.splice(active.indexOf(b),1); active.splice(active.indexOf(a),1); active.push(a);
+    const mapping=new Map(active.map((id,i)=>[id,i]));
+    const labels=ids.map((g,i)=>mapping.get(ids[i]=(g===b?a:g)));
+    frames.push({labels,centers:partition(points,labels,active.length).map(mean),height:best,extent:edges.length});
+  }
+  if (!frames.length) frames.push({centers:points,labels:indices(n),extent:0});
+  return {frames,edges};
+}
+
+// Spanning_tree.cpp. Алгоритм Прима и левая граница первого наименее частого интервала.
+function tree(points,d) {
+  const n=points.length, used=new Set(), edges=[], best=Array(n).fill(Infinity), parent=[];
+  best[0]=0;
+  for(let step=0;step<n;step++) {
+    let v=-1;
+    for(let i=0;i<n;i++) if (!used.has(i) && (v<0 || best[i]<best[v])) v=i;
+    used.add(v);
+    if (step) edges.push([parent[v],v]);
+    for (let i=0;i<n;i++) if (!used.has(i) && d[v][i]<best[i]) { best[i]=d[v][i]; parent[i]=v; }
+  }
+  const hist=histogram(edges.map(([a,b])=>d[a][b]),14);
+  const delta=hist.bounds[hist.counts.indexOf(Math.min(...hist.counts))];
+  const final=wave(points,d,delta).frames.at(-1);
+  const frames=edges.map((_,i)=>({...final,extent:i+1}));
+  return {frames,edges,hist,delta};
+}
+function binary(points,d,delta) {
+  const edges=[], degrees=points.map(()=>0);
+  for(let i=0;i<points.length;i++) for (let j=i+1;j<points.length;j++) {
+    if(d[i][j]<delta) { edges.push([i,j]); degrees[i]++; degrees[j]++; }
+  }
+  return {...graphFrames(points,edges),degrees};
+}
+function graphFrames(points,edges) {
+  const steps=Math.max(1,Math.min(100,edges.length)), labels=points.map(()=>0);
+  const frames=indices(steps).map(i=>({labels,centers:[],extent:Math.ceil(edges.length*(i+1)/steps)}));
+  return {edges,frames};
+}
+
+// delaunay.cpp. Разворачиваем фронт, выбирая вершину с максимальным углом.
+function delaunay(points) {
+  const edges=[], seen=new Set(), unique=[], n=points.length;
+  const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  const add=(a,b)=>{
+    const key=Math.min(a,b)*n+Math.max(a,b);
+    if (!seen.has(key)) { seen.add(key); edges.push([a,b]); }
+  };
+  const order=indices(n).sort((a,b)=>points[a].x-points[b].x || points[a].y-points[b].y);
+  for (const i of order) {
+    if (unique.length && !distance2(points[i],points[unique.at(-1)])) add(i,unique.at(-1));
+    else unique.push(i);
+  }
+  if (unique.length<2) return edges;
+  const a=unique[0], start=edges.length;
+  let b=unique[1];
+  for (const i of unique) if(i!==a) {
+    const side=cross(points[a],points[b],points[i]);
+    if (side<0 || (!side && distance2(points[a],points[i])<distance2(points[a],points[b]))) b=i;
+  }
+  add(a,b);
+  for (let h=start;h<edges.length;h++) {
+    const [u,v]=edges[h], p=points[u], q=points[v];
+    let best=Infinity, third=-1;
+    for(const i of unique) {
+      if(i===u || i===v) continue;
+      const r=points[i], area=cross(p,q,r);
+      if(area<=0) continue;
+      const cot=((p.x-r.x)*(q.x-r.x)+(p.y-r.y)*(q.y-r.y))/area;
+      if(cot<best) { best=cot; third=i; }
+    }
+    if(third>=0) { add(u,third); add(third,v); }
+    else if(h===start) {
+      for(let j=1;j<unique.length;j++) add(unique[j-1],unique[j]);
+      break;
+    }
+  }
+  return edges;
+}
+
+// prediction.cpp. Интерполяция по соседям в локальной триангуляции.
+const target=p=>(p.x*p.x-p.y*p.y)/10+5;
+function estimate(p,neighbors) {
+  let total=0, weights=0;
+  for (const q of neighbors) {
+    const dist=distance(p,q);
+    if (!dist) return target(q);
+    total+=target(q)/dist; weights+=1/dist;
+  }
+  return weights?total/weights:null;
+}
+function interpolate(points,query) {
+  const n=points.length, k=clamp(Math.floor(n/3),1,5);
+  const {labels,centers}=lloyd(points,k,1,Math.min(n,2));
+  const groups=partition(points,labels,k);
+  const near=centers.map(c=>distance(query,c));
+  const group=groups[near.indexOf(Math.min(...near))];
+  const nearest=Math.min(...points.map(p=>distance(query,p)));
+  const neighbors=[];
+  if(nearest===0) neighbors.push(points.find(p=>distance2(p,query)===0));
+  else if (nearest<=2 || Math.min(...near)<=2) {
+    for(const [a,b] of delaunay([...group,query])) {
+      if(a===group.length) neighbors.push(group[b]);
+      if(b===group.length) neighbors.push(group[a]);
+    }
+  }
+  const avg=points.reduce((s,p)=>s+target(p),0)/n;
+  let total=0, error=0;
+  for(const g of groups) {
+    const adjacent=g.map(()=>[]);
+    for (const [a,b] of delaunay(g)) { adjacent[a].push(g[b]); adjacent[b].push(g[a]); }
+    g.forEach((p,i)=>{
+      total+=(target(p)-avg)**2;
+      error+=(target(p)-estimate(p,adjacent[i]))**2;
+    });
+  }
+  const r2=points.every(p=>target(p)===target(points[0]))?null:1-error/total;
+  const edges=neighbors.map(p=>[query,p]);
+  const frames=indices(Math.max(1,neighbors.length)).map(i=>({
+    labels,centers,extent:Math.min(i+1,neighbors.length),value:estimate(query,neighbors.slice(0,i+1))
+  }));
+  return {frames,edges,query,neighbors,r2,exact:target(query)};
+}
+function analyze(method,pts,d,params) {
+  const {k,p,r,delta,m,link,x,y}=params;
+  switch (method) {
+    case 'KMEANS': return lloyd(pts,k,1,1,true);
+    case 'KMCORES': return lloyd(pts,k,p,p,true);
+    case 'EM': return em(pts,k);
+    case 'DBSCAN': return wave(pts,d,delta,m);
+    case 'FOREL': return forel(pts,r);
+    case 'WAVE': return wave(pts,d,delta);
+    case 'HA': return hierarchy(pts,d,k,link);
+    case 'STREE': return tree(pts,d);
+    case 'DELAUNAY': return graphFrames(pts,delaunay(pts));
+    case 'BINARY': return binary(pts,d,delta);
+    case 'INTER': return interpolate(pts,{x,y});
+    default: throw Error('Неизвестный метод');
+  }
+}
+
+// Воспроизводимые наборы. Поворот и масштаб применяются относительно центра облака.
+const presets={
+  clouds:[[-5.65,1.58,1.25,0.93,-13],[5.65,1.48,1.23,0.96,15],[0,-1.98,1.32,0.9,0]],
+  four:[[-4,2,1.25,0.9,15],[4,2,1,1,-20],[-4,-2,1.12,0.8,-20],[4,-2,1.32,0.8,12]]
+};
+function generate(set,n,spread,seed,custom) {
+  function random() {
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return (seed+0.5)/4294967296;
+  }
+  const tau=Math.PI*2;
+  const normal=()=>Math.sqrt(-2*Math.log(random()))*Math.cos(tau*random());
+  const clouds=custom || presets[set] || presets.clouds;
+  const points=indices(n).map(i=>{
+    const a=random()*tau, s=i%2?1:-1;
+    if (set==='rings') {
+      const r=(s>0?4.3:2)+0.21*spread*normal();
+      return {x:r*Math.cos(a),y:r*Math.sin(a)};
+    }
+    if (set==='moons') {
+      return {x:s*1.65+3.3*Math.cos(a/2)+0.24*spread*normal(),
+              y:s*(0.78-3.3*Math.sin(a/2))+0.24*spread*normal()};
+    }
+    if (set==='spiral') {
+      const r=0.25+a*0.78;
+      return {x:s*r*Math.cos(a)+0.17*spread*normal(),y:s*r*Math.sin(a)+0.17*spread*normal()};
+    }
+    if(set==='noise' && i<n*0.14) return {x:random()*18-9,y:random()*10-5};
+    const [x,y,sx,sy,angle,scale=1]=clouds[i%clouds.length], t=angle*tau/360;
+    const dx=normal()*spread*sx*scale, dy=normal()*spread*sy*scale;
+    return {x:x+dx*Math.cos(t)-dy*Math.sin(t),y:y+dx*Math.sin(t)+dy*Math.cos(t)};
+  });
+  for(let i=n-1;i>0;i--) {
+    const j=Math.floor(random()*(i+1));
+    [points[i],points[j]]=[points[j],points[i]];
+  }
+  return points;
+}
+</script>
+<script>
+'use strict';
+const $ = id=>document.getElementById(id);
+const paths={
+  book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
+  down:'M6 9l6 6 6-6',download:'M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+  database:'M4 5.5a8 3.5 0 1 0 16 0 8 3.5 0 1 0-16 0V18a8 3.5 0 0 0 16 0V5.5M4 12a8 3.5 0 0 0 16 0',
+  shuffle:'M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2.5 0 4-2 5-3.5m4-5C15.5 7 17 6 19 6h2m-3-3 3 3-3 3',
+  sliders:'M3 6h3m5 0h10M3 12h10m5 0h3M3 18h4m5 0h9M6 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+  reset:'M3 4v6h6M3.3 10a9 9 0 1 1 .8 6',
+  stats:'M4 3v16a1 1 0 0 0 1 1h16M9 15V9m5 6V4m5 11v-4',
+  bars:'M5 20V10m7 10V4m7 16V8', matrix:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  minus:'M5 12h14',plus:'M4 12h16M12 4v16',close:'M6 6l12 12M6 18 18 6',
+  fit:'M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  expand:'M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7',shrink:'M20 10h-6V4m0 6 7-7M4 14h6v6m0-6-7 7',
+  play:'M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z',pause:'M5 4h4v16H5zM15 4h4v16h-4z',
+  prev:'M5 5v14m14-14L9 12l10 7z',next:'M19 5v14M5 5l10 7-10 7z',
+  file:'M6 3h9l5 5v13H4V3zM14 3v6h6M8 13h8m-8 4h6',
+  picture:'M3 3h18v18H3zM3 17l5-5 4 4 4-5 5 6M8 8h.1',
+  info:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 16v-5m0-3h.01'
+};
+const icon=name=>`<svg viewBox="0 0 24 24" fill="${['play','pause'].includes(name)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+document.querySelectorAll('i[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon));
+const palette=['#7352ed','#08ad9d','#ff8243','#4085ef','#e45492','#81af25','#b05cda','#cf9b11','#197e98','#ad5d54'];
+function color(group) {
+  if(group<0) return group===-1?'#8a90a1':'#cbd0df';
+  return palette[group] || 'hsl('+Math.round(group*137.508%360)+' 65% 49%)';
+}
+const fmt=(x,digits=2)=>x==null||!Number.isFinite(x)?'—':x.toLocaleString('ru-RU',{maximumFractionDigits:digits});
+const methods={
+  KMEANS:['Точки переходят к ближайшему центру. На каждом шаге центры смещаются к средним координатам своих групп.',['k'],'Границы кластеров'],
+  KMCORES:['Внутри каждой группы строятся p ядер. Новый центр группы равен среднему их координат. Квадраты обозначают ядра.',['k','p'],'Границы кластеров'],
+  EM:['Каждая точка получает вероятности принадлежности к группам. Эллипсы показывают разброс в две сигмы.',['k'],'Эллипсы разброса'],
+  DBSCAN:['Ядру нужны хотя бы m других точек в радиусе δ. Кольца отмечают граничные точки, серый цвет обозначает шум.',['delta','m'],'Связи соседей'],
+  FOREL:['Круг сдвигается к среднему своих точек. Когда центр перестаёт двигаться, точки внутри образуют кластер.',['r'],'Окружности'],
+  WAVE:['Волна переходит между точками на расстоянии меньше δ. Каждая связная группа образует кластер.',['delta'],'Путь волны'],
+  HA:['Ближайшие группы объединяются, пока их число не станет равно k. Выберите способ измерения расстояния между группами.',['k','link'],'Дерево слияний'],
+  STREE:['Алгоритм Прима строит минимальное дерево. Порог δ для волнового метода даёт первый из 14 интервалов с наименьшей частотой.',[],'Показать рёбра'],
+  BINARY:['Ребро соединяет пару точек, если расстояние между ними меньше δ. Кнопка с сеткой открывает матрицу смежности.',['delta'],'Показать рёбра'],
+  DELAUNAY:['Треугольники строятся так, чтобы описанная окружность каждого из них не содержала других точек внутри.',[],'Показать рёбра'],
+  INTER:['Щёлкните на поле для оценки f = (x² − y²)/10 + 5. Вес соседа по триангуляции Делоне обратно пропорционален расстоянию.',['query'],'Связи с соседями']
+};
+const controls={
+  k:['Число кластеров (k)',1,10,1],p:['Ядер в кластере (p)',1,5,1],
+  n:['Количество точек',50,500,10],spread:['Разброс точек',0.1,2.5,0.05],
+  delta:['Радиус соседства (δ)',0.05,6,0.05],m:['Минимум соседей (m)',1,20,1],r:['Радиус круга (R)',0,8,0.1]
+};
+const defaults={n:300,spread:1,k:3,p:2,m:4,delta:1,r:3,link:1,x:0,y:0};
+let params={...defaults}, method='KMEANS', dataset='clouds', seed=133, custom=null;
+let points,distances,result,step,frame,timer=0,showCenters=true,overlay=true;
+let view={zoom:1,x:0,y:0}, transform, selection=null, pinned=null, hovered=-1, drag=null;
+const chartData={}, bins={x:14,y:14};
+const isGraph=()=>method==='BINARY'||method==='DELAUNAY';
+function fillRange(input) {
+  input.style.setProperty('--fill',100*(input.value-input.min)/(input.max-input.min || 1)+'%');
+}
+function makeInputs() {
+  const [text,fields,layer]=methods[method];
+  $('description').textContent=text;
+  $('inputs').innerHTML=[...fields,'n','spread'].map(id=>{
+    if(id==='link') return `<label class="controlName" style="display:block">Тип связи<div class="selectBox">
+      <select id="link"><option value="1">Средняя</option><option value="2">Одиночная</option><option value="3">Полная</option></select><i>${icon('down')}</i></div></label>`;
+    if(id==='query') return '<div class="queryRow">'+['x','y'].map(axis=>
+      `<label>${axis.toUpperCase()}<input type="number" step="any" min="-1000" max="1000" id="q${axis}" value="${params[axis]}"></label>`).join('')+'</div>';
+    const [label,min,max,inc]=controls[id];
+    return `<div><label class="controlName" for="${id}">${label}<output id="${id}Out" for="${id}">${fmt(params[id])}</output></label>
+      <input id="${id}" type="range" min="${min}" max="${max}" step="${inc}" value="${params[id]}"></div>`;
+  }).join('');
+  if ($('link')) {
+    $('link').value=params.link;
+    $('link').onchange=e=>{params.link=+e.target.value;run();};
+  }
+  if ($('qx')) for(const id of ['x','y']) $('q'+id).onchange=e=>{
+    const v=e.target.valueAsNumber;
+    if (Number.isFinite(v)) params[id]=clamp(v,-1000,1000);
+    e.target.value=params[id]; run();
+  };
+  $('inputs').querySelectorAll('input[type=range]').forEach(input=>{
+    fillRange(input);
+    input.oninput=()=>{
+      const key=input.id;
+      params[key]=+input.value;
+      $(key+'Out').textContent=fmt(params[key]);
+      fillRange(input);
+      if (key==='n'||key==='spread') regenerate();
+      else run();
+    };
+  });
+  const toggle=(id,title,checked)=>`<label class="switch">${title}<input type="checkbox" role="switch" id="${id}" ${checked?'checked':''}></label>`;
+  $('toggles').innerHTML=(isGraph()?'':toggle('centers','Центры кластеров',showCenters))+toggle('overlay',layer,overlay);
+  if($('centers')) $('centers').onchange=e=>{showCenters=e.target.checked; render();};
+  $('overlay').onchange=e=>{overlay=e.target.checked;drawPlot();};
+}
+function regenerate() {
+  points=generate(dataset,params.n,params.spread,seed,dataset==='custom'?custom:null);
+  view={zoom:1,x:0,y:0};
+  distances=matrix(points);
+  run();
+}
+function run() {
+  pause(); clearSelection(); hovered=-1;
+  result=analyze(method,points,distances,params);
+  if (result.frames.length===1 && method!=='INTER') {
+    const labels=points.map(()=>-2);
+    result.frames.unshift({centers:[],labels,extent:0,initial:true});
+  }
+  $('matrix').title=$('matrix').ariaLabel=method==='BINARY'?'Матрица смежности':'Матрица расстояний';
+  $('edgePanel').hidden=method!=='STREE';
+  if(result.hist) $('threshold').textContent='14 интервалов · δ = '+fmt(result.delta,3);
+  $('step').max=result.frames.length-1;
+  $('step').disabled=$('play').disabled=result.frames.length===1;
+  gotoStep(result.frames.length-1);
+}
+function gotoStep(value) {
+  step=clamp(value,0,result.frames.length-1);
+  frame=result.frames[step];
+  $('step').value=step; fillRange($('step'));
+  $('prev').disabled=!step;
+  $('next').disabled=step===result.frames.length-1;
+  $('counter').textContent='Шаг '+(step+1)+' / '+result.frames.length;
+  render();
+}
+function pause() {
+  clearTimeout(timer); timer=0;
+  $('play').ariaLabel='Запустить';
+  $('play').innerHTML='<i>'+icon('play')+'</i>Запустить';
+}
+function play() {
+  if (timer) { pause();return; }
+  if (step===result.frames.length-1) gotoStep(0);
+  $('play').ariaLabel='Пауза';
+  $('play').innerHTML='<i>'+icon('pause')+'</i>Пауза';
+  function tick() {
+    const stride=Math.ceil(result.frames.length/100);
+    const delay=clamp(8000*stride/result.frames.length,90,850)/Number($('speed').value);
+    timer=setTimeout(()=>{
+      gotoStep(step+stride);
+      if (step>=result.frames.length-1) pause();
+      else tick();
+    },delay);
+  }
+  tick();
+}
+function summary() {
+  const labels=frame.labels, noise=labels.filter(g=>g===-1).length;
+  const count=new Set(labels.filter(g=>g>=0)).size;
+  let rows=[], message=result.warning;
+  if (method==='INTER') {
+    rows=[['Соседей',frame.extent],['Оценка функции',fmt(frame.value,4)],['Точное значение',fmt(result.exact,4)],['Коэффициент R²',fmt(result.r2,4)]];
+    if (frame.value===null) message='Точка слишком далеко. Выберите место ближе к облакам.';
+    else if(result.r2===null) message='R² не определён для постоянной функции на выборке.';
+    else if(result.r2<0.9) message='R² ниже 0,9. Оценка может быть неточной.';
+  } else if (isGraph()) {
+    const deg=points.map(()=>0);
+    for(let i=0;i<frame.extent;i++) {const [a,b]=result.edges[i];deg[a]++;deg[b]++;}
+    rows=[['Вершин',points.length],['Рёбер',fmt(frame.extent)],['Средняя степень',fmt(2*frame.extent/points.length)],['Без связей',deg.filter(x=>!x).length]];
+  } else {
+    rows=[['Точек',points.length],['Кластеров',count]];
+    if(method==='DBSCAN') rows.push(['Шум',noise]);
+    if(method==='STREE') rows.push(['Рёбер',frame.extent],['Порог δ',fmt(result.delta,3)]);
+    else if(method==='HA') rows.push(['Слияний',points.length-count],['Расстояние',fmt(frame.height,3)]);
+    else if(method!=='DBSCAN') rows.push(['Шагов',result.frames.length]);
+    if(frame.score===undefined) frame.score=silhouette(distances,labels);
+    rows.push(['Силуэт <button id="silInfo" title="О коэффициенте силуэта" aria-label="О коэффициенте силуэта">'+icon('info')+'</button>',fmt(frame.score,3)]);
+  }
+  $('metrics').innerHTML=rows.map(([name,v])=>`<div class="entry"><dt>${name}</dt><dd>${v}</dd></div>`).join('');
+  if($('silInfo')) $('silInfo').onclick=showHelp;
+  $('warning').hidden=!message;
+  $('warning').textContent=message||'';
+  $('note').hidden=method!=='INTER';
+  if(method==='INTER') $('note').textContent=frame.value===null?'Выберите точку ближе к облакам':'Оценка '+fmt(frame.value,4)+' · Точно '+fmt(result.exact,4);
+}
+function groupName(g) {
+  if(g===-1) return 'Шум';
+  if(g===-2) return 'Без метки';
+  if(isGraph()) return 'Точки';
+  return (method==='INTER'?'Группа ':'Кластер ')+(g+1);
+}
+function legend() {
+  const ids=[...new Set(frame.labels)].sort((a,b)=>a-b);
+  const groups=ids.filter(g=>g>=0);
+  let html='';
+  if (groups.length>5) html='<span>Кластеров · '+groups.length+'</span>';
+  for (const id of [...(groups.length>5?[]:groups),...ids.filter(g=>g<0)]) {
+    const n=frame.labels.filter(g=>g===id).length;
+    html+=`<button data-group="${id}" title="Точек в группе — ${n}"><span class="dot" style="--dot:${color(id)}"></span>${groupName(id)}</button>`;
+  }
+  if(showCenters && frame.centers.length) html+='<span class="row" style="gap:6px"><span class="diamond"></span>Центры</span>';
+  if($('legend').innerHTML!==html) $('legend').innerHTML=html;
+}
+function render() {
+  legend(); summary(); drawPlot(); drawHistograms();
+}
+
+// Отрисовка с одинаковым масштабом обеих осей.
+const font=size=>size+'px "Segoe UI", system-ui, sans-serif';
+function canvas(id) {
+  const el=$(id), w=el.clientWidth, h=el.clientHeight;
+  const ratio=Math.max(1.5,window.devicePixelRatio || 1);
+  const W=Math.round(w*ratio), H=Math.round(h*ratio);
+  if(el.width!==W||el.height!==H) { el.width=W;el.height=H; }
+  const c=el.getContext('2d');
+  c.setTransform(ratio,0,0,ratio,0,0);
+  c.fillStyle='white';c.fillRect(0,0,w,h);
+  c.font=font(12); c.textBaseline='middle';
+  return {c,w,h};
+}
+function line(c,x,y,u,v) {
+  c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();
+}
+function circle(c,x,y,r) {
+  c.beginPath();c.arc(x,y,r,0,2*Math.PI);
+}
+function tickSize(raw) {
+  const power=10**Math.floor(Math.log10(raw));
+  return [1,2,2.5,5,10].find(x=>x*power>=raw)*power;
+}
+function ticks(low,high,step) {
+  const values=[];
+  for(let i=Math.ceil(low/step);i<=Math.floor(high/step);i++) values.push(i*step);
+  return values;
+}
+function getTransform(w,h) {
+  const left=w<470?32:42, right=w-19, top=14, bottom=h-29;
+  const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
+  const xMin=Math.min(...xs), xMax=Math.max(...xs), yMin=Math.min(...ys), yMax=Math.max(...ys);
+  const cx=(xMin+xMax)/2+view.x, cy=(yMin+yMax)/2+view.y;
+  const scale=view.zoom*Math.min((right-left)/Math.max(1,(xMax-xMin)*1.12),(bottom-top)/Math.max(1,(yMax-yMin)*1.18));
+  return {left,right,top,bottom,scale,
+    X:x=>(left+right)/2+(x-cx)*scale,Y:y=>(bottom+top)/2-(y-cy)*scale,
+    x:u=>cx+(u-(left+right)/2)/scale,y:v=>cy-(v-(bottom+top)/2)/scale};
+}
+// Пересекаем прямоугольник с полуплоскостями ближайшего центра.
+function regions(c,t) {
+  const {left,right,top,bottom,X,Y}=t;
+  const sites=frame.centers.map(p=>[X(p.x),Y(p.y)]);
+  sites.forEach(([x,y],j)=>{
+    let poly=[[left,top],[right,top],[right,bottom],[left,bottom]];
+    for (let i=0;i<sites.length && poly.length;i++) if(i!==j) {
+      const [u,v]=sites[i];
+      if(u===x && v===y) { if(i<j) poly=[]; continue; }
+      const side=([a,b])=>(a-(u+x)/2)*(u-x)+(b-(v+y)/2)*(v-y);
+      const next=[];
+      poly.forEach((p,h)=>{
+        const q=poly[(h+1)%poly.length], a=side(p), b=side(q);
+        if (a<=0) next.push(p);
+        if ((a<=0)!==(b<=0)) next.push([p[0]+a/(a-b)*(q[0]-p[0]),p[1]+a/(a-b)*(q[1]-p[1])]);
+      });
+      poly=next;
+    }
+    if (!poly.length) return;
+    c.beginPath();poly.forEach(([a,b])=>c.lineTo(a,b));c.closePath();
+    c.fillStyle=color(j);c.globalAlpha=.072;c.fill();
+    c.setLineDash([5,5]);c.strokeStyle='#7d849d';c.globalAlpha=.46;c.lineWidth=1.15;c.stroke();
+    c.setLineDash([]);c.globalAlpha=1;
+  });
+}
+function mesh(c,t,w) {
+  const {left,right,top,bottom,X,Y,x,y,scale}=t;
+  const dx=tickSize((w<450?40:58)/scale), dy=tickSize(41/scale);
+  c.font=font(w<450?10.5:12);
+  c.fillStyle='#747c90'; c.textAlign='center'; c.lineWidth=.8;
+  const guide=v=>{ c.strokeStyle=v===0?'#c3c9d8':'#dce0eb';c.setLineDash(v===0?[]:[3,4]); };
+  for (const v of ticks(x(left),x(right),dx)) {
+    guide(v);line(c,X(v),top,X(v),bottom);c.fillText(fmt(v,4),X(v),bottom+16);
+  }
+  c.textAlign='right';
+  for (const v of ticks(y(bottom),y(top),dy)) {
+    guide(v);line(c,left,Y(v),right,Y(v));c.fillText(fmt(v,4),left-10,Y(v));
+  }
+  c.setLineDash([]);c.lineWidth=1;c.strokeStyle='#e1e5ef';
+  c.strokeRect(left,top,right-left,bottom-top);
+  c.font='600 '+font(12); c.fillStyle='#555e77'; c.textAlign='center';
+  c.fillText('X',right+12,bottom);c.fillText('Y',left,6);
+}
+function drawOverlay(c,t) {
+  const {X,Y,scale}=t;
+  if (showCenters && frame.before && step<result.frames.length-1) {
+    frame.before.forEach((start,i)=>{
+      const end=frame.centers[i];
+      if (distance(start,end)*scale<12) return;
+      c.strokeStyle=color(i);c.lineWidth=2;
+      circle(c,X(start.x),Y(start.y),6);c.stroke();
+      c.setLineDash([4,3]);line(c,X(start.x),Y(start.y),X(end.x),Y(end.y));c.setLineDash([]);
+    });
+  }
+  if (frame.cov || method==='FOREL') {
+    frame.centers.forEach((p,i)=>{
+      const center=frame.circle && i===frame.centers.length-1 ? frame.circle:p;
+      c.beginPath();
+      if(frame.cov) {
+        const {xx,xy,yy}=frame.cov[i], a=(xx+yy)/2,b=Math.hypot((xx-yy)/2,xy);
+        c.ellipse(X(p.x),Y(p.y),2*scale*Math.sqrt(a+b),2*scale*Math.sqrt(Math.max(0,a-b)),-Math.atan2(2*xy,xx-yy)/2,0,2*Math.PI);
+      } else circle(c,X(center.x),Y(center.y),params.r*scale);
+      c.fillStyle=c.strokeStyle=color(i); c.globalAlpha=.075;c.fill();
+      c.globalAlpha=.8;c.setLineDash([5,4]);c.lineWidth=1.4;c.stroke();c.setLineDash([]);
+    });
+    c.globalAlpha=1;
+  }
+  if (!result.edges) return;
+  const extent=frame.extent, chosen=selection?.axis==='edges'?selection.bin:-1;
+  c.lineWidth=method==='INTER'?2:method==='BINARY'?.85:1.2;
+  for(let e=0;e<extent;e++) {
+    const [a,b]=result.edges[e], isId=typeof a==='number';
+    const p=isId?points[a]:a, q=isId?points[b]:b;
+    const cut=method==='STREE' && distances[a][b]>=result.delta;
+    c.strokeStyle=method==='INTER'?'#27223e':cut?'#e6534c':isId?color(frame.labels[a]):'#646783';
+    c.globalAlpha=method==='BINARY'?clamp(800/extent,.045,.36):method==='DELAUNAY'?.45:.76;
+    if(chosen>=0) c.globalAlpha=result.hist.ids[e]===chosen?1:.08;
+    if(cut) c.setLineDash([5,4]);
+    line(c,X(p.x),Y(p.y),X(q.x),Y(q.y));
+    if(cut) c.setLineDash([]);
+  }
+  c.globalAlpha=1;
+}
+function selected(i) {
+  if(!selection || selection.axis==='edges') return true;
+  if(selection.group!=null) return frame.labels[i]===selection.group;
+  return chartData[selection.axis]?.ids[i]===selection.bin;
+}
+function drawPlot() {
+  const {c,w,h}=canvas('plot');
+  if(w<80 || h<60) return;
+  const t=drag?.base||getTransform(w,h);
+  transform=t;
+  const {X,Y,left,right,top,bottom}=t;
+  if(overlay && ['KMEANS','KMCORES'].includes(method)) regions(c,t);
+  mesh(c,t,w);
+  c.save();c.beginPath();c.rect(left,top,right-left,bottom-top);c.clip();
+  if (overlay) drawOverlay(c,t);
+  const radius=clamp(Math.sqrt((right-left)*(bottom-top)/points.length)*.165,3.2,5.6);
+  points.forEach((p,i)=>{
+    const x=X(p.x),y=Y(p.y),g=frame.labels[i], hot=i===hovered;
+    const border=method==='DBSCAN' && !result.core[i] && g>=0;
+    c.globalAlpha=selected(i)||hot?1:.12;
+    if (hot || (method==='INTER' && result.neighbors.slice(0,frame.extent).includes(p))) {
+      circle(c,x,y,radius+3);c.lineWidth=1.6;c.strokeStyle='#25243f';c.stroke();
+    }
+    circle(c,x,y,radius*(hot?1.2:1));
+    c.fillStyle=border?'#fff':color(g);c.fill();
+    c.strokeStyle=border?color(g):'#ffffffde';c.lineWidth=border?1.9:1;c.stroke();
+  });
+  c.globalAlpha=1;
+  if(showCenters) {
+    if(frame.cores) frame.cores.forEach((cores,i)=>cores.forEach(p=>{
+      c.fillStyle='white'; c.fillRect(X(p.x)-4,Y(p.y)-4,8,8);
+      c.strokeStyle=color(i);c.lineWidth=2;c.strokeRect(X(p.x)-4,Y(p.y)-4,8,8);
+    }));
+    frame.centers.forEach((p,i)=>{
+      const x=X(p.x),y=Y(p.y), r=frame.centers.length>45?3.5:w<500?5.5:7;
+      c.save();c.translate(x,y);c.rotate(Math.PI/4);c.lineJoin='round';
+      c.strokeStyle='#fff';c.lineWidth=r*.7;c.strokeRect(-r,-r,r*2,r*2);
+      c.fillStyle='#24253b';c.fillRect(-r,-r,r*2,r*2);
+      c.fillStyle='white';c.fillRect(-r*.62,-r*.62,r*1.24,r*1.24);
+      c.restore();
+    });
+  }
+  if(result.query) {
+    const x=X(result.query.x),y=Y(result.query.y);
+    circle(c,x,y,9); c.fillStyle='#24233b';c.fill();c.strokeStyle='white';c.lineWidth=2;c.stroke();
+    line(c,x-4,y,x+4,y);line(c,x,y-4,x,y+4);
+  }
+  c.restore();
+}
+function drawHistograms() {
+  for (const axis of ['x','y']) drawHistogram(axis,histogram(points.map(p=>p[axis]),bins[axis]));
+  if(result.hist) drawHistogram('edges',result.hist);
+}
+function drawHistogram(axis,hist) {
+  const edge=axis==='edges', id=edge?'edges':axis+'Hist';
+  const {c,w,h}=canvas(id);
+  if(w<55) return;
+  const {counts,bounds,ids}=hist, n=counts.length;
+  const left=33,right=w-15,top=10,bottom=h-23,dx=(right-left)/n;
+  chartData[axis]={...hist,left,top,bottom,dx};
+  const max=Math.max(...counts), unit=Math.max(1,tickSize(max/4)), high=Math.ceil(max/unit)*unit;
+  const Y=v=>bottom-v*(bottom-top)/high;
+  c.font=font(11);c.fillStyle='#777f93';c.textAlign='right';c.lineWidth=1;
+  for(let i=0;i<=high;i+=unit) {
+    c.strokeStyle=i===0?'#dadfeb':'#e9ebf2';
+    line(c,left,Y(i),right,Y(i));c.fillText(i,left-8,Y(i));
+  }
+  const layers=counts.map(()=>new Map());
+  ids.forEach((bin,i)=>{
+    const g=edge?0:frame.labels[i], group=layers[bin];
+    group.set(g,(group.get(g)||0)+1);
+  });
+  layers.forEach((layer,i)=>{
+    let offset=0;
+    const x=left+i*dx+dx*.075, width=dx*.85;
+    for (const g of [...layer.keys()].sort((a,b)=>a-b)) {
+      const count=layer.get(g), y=Y(offset+count), height=Y(offset)-y;
+      const fade=selection?.axis===axis && selection.bin!==i || selection?.group!=null && selection.group!==g;
+      c.globalAlpha=fade?.21:.87;
+      c.fillStyle=color(g);
+      const radius=offset+count===counts[i]?Math.min(3,width/3,height/2):0;
+      c.beginPath();c.roundRect(x,y,width,height,[radius,radius,0,0]);c.fill();
+      offset+=count;
+    }
+    c.globalAlpha=1;
+  });
+  const stride=Math.ceil(n/Math.max(2,Math.floor((right-left)/49)));
+  c.textAlign='center';c.fillStyle='#777f93';
+  for(let i=0;i<=n;i++) {
+    if (bounds[0]===bounds[n] && i>0) break;
+    if (i===n || (i%stride===0 && (n-i)*dx>39)) c.fillText(fmt(bounds[i],1),left+i*dx,bottom+15);
+  }
+  if(edge) {
+    const x=left+dx*counts.indexOf(Math.min(...counts));
+    c.strokeStyle='#e65747';c.lineWidth=1.7;c.setLineDash([4,3]);line(c,x,top,x,bottom);c.setLineDash([]);
+    c.textAlign='left'; c.fillStyle='#cf483c'; c.fillText('δ',x+5,top+5);
+  }
+}
+
+// Связанное выделение на поле и гистограммах.
+function tip(e,text) {
+  const box=$('tip');
+  box.textContent=text;box.hidden=false;
+  box.style.left=clamp(e.clientX+14,4,innerWidth-box.offsetWidth-7)+'px';
+  box.style.top=clamp(e.clientY-box.offsetHeight-10,4,innerHeight-box.offsetHeight-7)+'px';
+}
+function clearSelection() { selection=pinned=null; $('tip').hidden=true; }
+function highlight(value) { selection=value;drawPlot();drawHistograms(); }
+function local(e) {
+  const rect=e.currentTarget.getBoundingClientRect();
+  return {x:e.clientX-rect.left,y:e.clientY-rect.top};
+}
+function histHover(e,axis,click=false) {
+  const {x,y}=local(e), data=chartData[axis];
+  if(!data) return;
+  const {left,top,bottom,dx,counts,bounds}=data, bin=Math.floor((x-left)/dx);
+  if(bin<0 || bin>=counts.length || y<top || y>bottom) {
+    $('tip').hidden=true;highlight(pinned);return;
+  }
+  const value={axis,bin};
+  if(click) pinned=pinned?.axis===axis && pinned.bin===bin?null:value;
+  highlight(click?pinned:value);
+  const title=axis==='edges'?'Длина':axis.toUpperCase();
+  const end=bin===counts.length-1||bounds[0]===bounds.at(-1)?']':')';
+  tip(e,title+'  ['+fmt(bounds[bin],3)+' … '+fmt(bounds[bin+1],3)+end+'\n'+
+    (axis==='edges'?'Рёбер':'Точек')+' — '+counts[bin]+'  ('+fmt(100*counts[bin]/data.ids.length,1)+' %)');
+}
+for(const axis of ['x','y','edges']) {
+  const el=$(axis==='edges'?'edges':axis+'Hist');
+  el.onpointermove=e=>histHover(e,axis);
+  el.onclick=e=>histHover(e,axis,true);
+  el.onpointerleave=()=>{$('tip').hidden=true;highlight(pinned);};
+  if(axis==='edges') continue;
+  const sel=$('bins'+axis.toUpperCase());
+  sel.innerHTML=[5,8,10,12,14,16,20,24,30,40].map(n=>`<option value="${n}">${n} интервалов</option>`).join('');
+  sel.value=14;
+  sel.onchange=()=>{bins[axis]=+sel.value;clearSelection();drawPlot();drawHistograms();};
+}
+function legendHover(e,click=false) {
+  const el=e.target.closest('button');
+  if(!el) {highlight(pinned);return;}
+  const group=+el.dataset.group;
+  if(click) pinned=pinned?.group===group?null:{group};
+  highlight(click?pinned:{group});
+}
+$('legend').onpointerover=legendHover;
+$('legend').onclick=e=>legendHover(e,true);
+$('legend').onpointerleave=()=>highlight(pinned);
+function nearest(x,y) {
+  let index=-1,min=100;
+  points.forEach((p,i)=>{
+    const d=(transform.X(p.x)-x)**2+(transform.Y(p.y)-y)**2;
+    if(d<min) {min=d;index=i;}
+  });
+  return index;
+}
+const plot=$('plot');
+plot.onpointermove=e=>{
+  const {x,y}=local(e);
+  if(drag) {
+    const t=drag.base;
+    if(drag.i>=0) {
+      points[drag.i]={x:t.x(clamp(x,t.left,t.right)),y:t.y(clamp(y,t.top,t.bottom))};
+      drag.moved=true;
+    } else {
+      view.x=drag.x0-(x-drag.x)/t.scale;
+      view.y=drag.y0+(y-drag.y)/t.scale;
+      drag.base=getTransform(plot.clientWidth,plot.clientHeight);
+    }
+    drawPlot();return;
+  }
+  const previous=hovered;
+  hovered=nearest(x,y);
+  plot.style.cursor=method==='INTER'?'crosshair':hovered<0?'grab':'move';
+  if(hovered>=0) {
+    const p=points[hovered];
+    let detail=groupName(frame.labels[hovered]);
+    if(method==='DBSCAN' && frame.labels[hovered]>=0) detail+=result.core[hovered]?' · ядро':' · граница';
+    if(frame.confidence) detail+=' · '+fmt(100*frame.confidence[hovered],1)+' %';
+    if(result.degrees) detail+=' · соседей '+result.degrees[hovered];
+    if(method==='INTER') detail+=' · f = '+fmt(target(p),3);
+    tip(e,'№ '+(hovered+1)+' · '+detail+'\nX  '+fmt(p.x,3)+'    Y  '+fmt(p.y,3));
+  } else $('tip').hidden=true;
+  if(previous!==hovered) drawPlot();
+};
+plot.onpointerleave=()=>{hovered=-1;$('tip').hidden=true;drawPlot();};
+plot.onpointerdown=e=>{
+  if(e.button!==0 || !e.isPrimary) return;
+  const {x,y}=local(e), t=transform, i=nearest(x,y);
+  if(x<t.left||x>t.right||y<t.top||y>t.bottom) return;
+  if(method==='INTER' && !e.shiftKey) {
+    const p=i>=0?points[i]:{x:t.x(x),y:t.y(y)};
+    for(const axis of ['x','y']) {
+      params[axis]=p[axis];
+      $('q'+axis).value=+p[axis].toFixed(5);
+    }
+    run();return;
+  }
+  pause();drag={i:method==='INTER'?-1:i,x,y,x0:view.x,y0:view.y,base:t};
+  plot.style.cursor='grabbing';plot.setPointerCapture(e.pointerId);
+  $('tip').hidden=true;
+};
+function release() {
+  if(!drag) return;
+  const moved=drag.moved;drag=null;hovered=-1;
+  plot.style.cursor='grab';
+  if(moved) { distances=matrix(points);run(); }
+  else drawPlot();
+}
+plot.onpointerup=plot.onpointercancel=plot.onlostpointercapture=release;
+function zoom(factor) {
+  view.zoom=clamp(view.zoom*factor,.5,10);
+  drawPlot();
+}
+$('minus').onclick=()=>zoom(.8);$('plus').onclick=()=>zoom(1.25);
+$('fit').onclick=()=>{view={zoom:1,x:0,y:0};drawPlot();};
+function expand() {
+  const open=$('field').classList.toggle('expanded');
+  $('expand').innerHTML='<i>'+icon(open?'shrink':'expand')+'</i>';
+  $('expand').title=$('expand').ariaLabel=open?'Свернуть':'Развернуть';
+  drawPlot();
+}
+$('expand').onclick=expand;
+$('play').onclick=play;
+$('prev').onclick=()=>{pause();gotoStep(step-1);};
+$('next').onclick=()=>{pause();gotoStep(step+1);};
+$('step').oninput=e=>{pause();gotoStep(+e.target.value);};
+$('method').onchange=e=>{
+  method=e.target.value;overlay=true;showCenters=true;
+  makeInputs();run();
+};
+$('shuffle').onclick=()=>{seed=(seed+7919)>>>0;regenerate();};
+function selectData(value) {
+  dataset=value;
+  $('data').value=dataset;
+  const curved=['rings','moons','spiral'].includes(dataset);
+  params.k=curved?2:dataset==='four'?4:dataset==='custom'?custom.length:3;
+  params.delta=curved?.65:1;
+  params.x=params.y=0;
+  makeInputs();regenerate();
+}
+$('data').onchange=e=>{
+  if(e.target.value==='edit') { e.target.value=dataset;openEditor(); }
+  else selectData(e.target.value);
+};
+$('reset').onclick=()=>{
+  method=$('method').value='KMEANS';seed=133;params={...defaults};
+  overlay=showCenters=true; $('speed').value=1;
+  bins.x=bins.y=14; $('binsX').value=$('binsY').value=14;
+  selectData('clouds');
+};
+function showHelp() {pause();$('manual').showModal();}
+$('help').onclick=showHelp;
+$('toCharts').onclick=()=>document.querySelector('.charts').scrollIntoView({block:'start'});
+document.querySelectorAll('dialog .close').forEach(el=>el.onclick=()=>el.closest('dialog').close());
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && !document.querySelector('dialog[open]')) {
+    if($('field').classList.contains('expanded')) expand();
+    setMenu(false); clearSelection();highlight(null);
+  }
+});
+function addCloud(values) {
+  const row=document.createElement('div');row.className='cloud';
+  const names=['Центр X','Центр Y','σ X','σ Y','Угол, °','Масштаб'];
+  const ranges=[[-100,100],[-100,100],[0,20],[0,20],[-360,360],[0,10]];
+  row.innerHTML=names.map((label,i)=>`<label>${label}<input required type="number" step="any"
+    min="${ranges[i][0]}" max="${ranges[i][1]}" value="${values[i]??1}"></label>`).join('')+
+    '<button type="button" class="icon" aria-label="Убрать облако"><i>'+icon('close')+'</i></button>';
+  row.querySelector('button').onclick=()=>{row.remove();updateCloudButtons();};
+  $('cloudRows').append(row);updateCloudButtons();
+}
+function updateCloudButtons() {
+  const n=$('cloudRows').children.length;
+  $('cloudRows').querySelectorAll('button').forEach(b=>b.disabled=n===1);
+  $('addCloud').disabled=n>=10;
+}
+function openEditor() {
+  pause();$('cloudRows').replaceChildren();
+  (dataset==='custom'?custom:presets[dataset]||presets.clouds).forEach(addCloud);
+  $('editor').showModal();
+}
+$('addCloud').onclick=()=>addCloud([0,0,1,1,0,1]);
+$('cloudForm').onsubmit=e=>{
+  e.preventDefault();
+  custom=[...$('cloudRows').children].map(row=>[...row.querySelectorAll('input')].map(input=>input.valueAsNumber));
+  $('data').querySelector('[value=custom]').hidden=false;
+  $('editor').close();selectData('custom');
+};
+$('matrix').onclick=()=>{
+  pause();
+  const binaryMode=method==='BINARY', n=points.length;
+  $('matrixTitle').textContent=(binaryMode?'Матрица смежности':'Матрица расстояний')+' · '+n+' × '+n;
+  $('matrixHint').textContent=binaryMode?'Фиолетовый цвет обозначает расстояние меньше δ. Учтена диагональ.':'Чем темнее ячейка, тем больше евклидово расстояние между точками.';
+  const heat=$('heat');heat.width=heat.height=n;
+  const c=heat.getContext('2d'), data=c.createImageData(n,n);
+  const max=Math.max(1e-12,...distances.map(row=>Math.max(...row)));
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++) {
+    const v=binaryMode?+(distances[i][j]<params.delta):distances[i][j]/max;
+    data.data.set([250-159*v,249-197*v,255-44*v,255],4*(i*n+j));
+  }
+  c.putImageData(data,0,0);
+  $('pair').textContent='Наведите указатель на ячейку.';
+  heat.onpointermove=e=>{
+    const {x,y}=local(e);
+    const i=clamp(Math.floor(y*n/heat.clientHeight),0,n-1), j=clamp(Math.floor(x*n/heat.clientWidth),0,n-1);
+    $('pair').textContent='№ '+(i+1)+' и № '+(j+1)+' · расстояние '+fmt(distances[i][j],4)+
+      (binaryMode?' · значение '+Number(distances[i][j]<params.delta):'');
+  };
+  $('matrixDlg').showModal();
+};
+function setMenu(open) { $('exportMenu').hidden=!open;$('export').setAttribute('aria-expanded',open); }
+$('export').onclick=()=>setMenu($('exportMenu').hidden);
+document.addEventListener('click',e=>{if(!e.target.closest('#export')) setMenu(false);});
+function download(blob,extension) {
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=method+'-'+(step+1)+extension;
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function csv(rows,suffix) {
+  download(new Blob(['\ufeff'+rows.map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),suffix+'.csv');
+}
+$('png').onclick=()=>{pause();plot.toBlob(blob=>download(blob,'.png'));};
+$('csv').onclick=()=>{
+  pause();
+  csv([['id','x','y','label'],...points.map((p,i)=>[i+1,p.x,p.y,groupName(frame.labels[i])])],'-points');
+};
+$('freq').onclick=()=>{
+  const rows=[['axis','from','to','count']];
+  for(const key of result.hist?['x','y','edges']:['x','y']) {
+    const {bounds,counts}=chartData[key];
+    counts.forEach((count,i)=>rows.push([key,bounds[i],bounds[i+1],count]));
+  }
+  csv(rows,'-histograms');
+};
+makeInputs();regenerate();
+const observer=new ResizeObserver(()=>{drawPlot();drawHistograms();});
+for (const el of document.querySelectorAll('.stage,.chart')) observer.observe(el);
+</script>
+</body>
+</html>
+
