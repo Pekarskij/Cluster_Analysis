@@ -39,7 +39,7 @@
 ```sh
 git clone https://github.com/Pekarskij/Cluster_Analysis.git
 cd Cluster_Analysis/Cluster_analysis-main_1
-bash сборка1.txt
+bash сборка.txt
 ./clust
 ```
 
