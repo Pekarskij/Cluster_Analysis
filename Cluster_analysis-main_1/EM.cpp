@@ -1,6 +1,5 @@
 #include "EM.h"
 #include "Lloyd.h"
-#include "AnalysisTrace.h"
 #include "Output.h"
 #include <algorithm>
 EM::EM() { k = 0; }

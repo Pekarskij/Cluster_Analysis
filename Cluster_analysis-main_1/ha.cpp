@@ -1,5 +1,4 @@
 #include "ha.h"
-#include "AnalysisTrace.h"
 #include "Output.h"
 #include <limits>
 

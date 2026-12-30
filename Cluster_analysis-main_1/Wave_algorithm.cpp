@@ -1,5 +1,4 @@
 #include "Wave_algorithm.h"
-#include "AnalysisTrace.h"
 
 Wave_algorithm::Wave_algorithm() { delta = 0; }
 

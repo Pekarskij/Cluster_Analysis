@@ -1,5 +1,4 @@
 #include "DBSCAN.h"
-#include "AnalysisTrace.h"
 
 DBSCAN::DBSCAN() { delta = k = 0; }
 

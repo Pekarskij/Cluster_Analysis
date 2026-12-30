@@ -32,14 +32,13 @@
 
 ## Консольная программа
 
-Для сборки нужен GCC с поддержкой C++17. В текущей версии репозитория отсутствует заголовок `AnalysisTrace.h`. Команда `git restore` в примере ниже восстанавливает его из предыдущего коммита, а скрипт [сборка1.txt](./Cluster_analysis-main_1/сборка1.txt) компилирует программу.
+Для сборки нужен `g++` с поддержкой C++17. Команда сборки находится в файле [сборка1.txt](./Cluster_analysis-main_1/сборка1.txt).
 
 В Bash выполните следующие команды.
 
 ```sh
 git clone https://github.com/Pekarskij/Cluster_Analysis.git
 cd Cluster_Analysis/Cluster_analysis-main_1
-git restore --source=8630c14a8f369e0b2b9ac38b000b901c12d6f785 -- AnalysisTrace.h
 bash сборка1.txt
 ./clust
 ```

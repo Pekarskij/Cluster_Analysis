@@ -1,6 +1,8 @@
 #pragma once
 #include "Cluster.h"
 #include "Field.h"
+#include <functional>
+
 class Find_cluster
 {
 private:
@@ -50,3 +52,9 @@ public:
     void print_ha_algorithm(Field *field);
     void print_binary_algorithm(Field* field);
 };
+
+namespace analysis_trace {
+// Optional observers used by the WebAssembly adapter.
+inline thread_local std::function<void(const std::vector<Cluster>&)> clusters;
+inline thread_local std::function<void(int, int, int)> merge;
+}

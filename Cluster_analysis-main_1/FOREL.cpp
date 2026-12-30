@@ -1,5 +1,4 @@
 #include "FOREL.h"
-#include "AnalysisTrace.h"
 
 FOREL::FOREL() { R = 0; }
 
